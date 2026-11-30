@@ -14,7 +14,7 @@ const programs = {
 };
 
 export const departments = ['BED', ...Object.keys(programs)];
-export const years = ['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year', 'Graduate'];
+export const years = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
 
 const catalog = Object.entries(programs).flatMap(([department, entries]) =>
   Object.entries(entries).map(([code, title]) => ({ code, title, department })));

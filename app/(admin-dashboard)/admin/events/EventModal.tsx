@@ -1,6 +1,6 @@
 import { startTransition, useActionState, useEffect, useState } from 'react';
 import type { EventRecord } from '@/lib/data/events';
-import { courseOptions, departments, normalizeCourse, normalizeDepartment, years } from '@/lib/student-options';
+import { courseOptions, departments, normalizeCourse, normalizeDepartment, studentOption, years } from '@/lib/student-options';
 import { adminEventStatus } from './event-filters';
 import { submitEvent, type EventSaveResult } from './actions';
 import { EventReferencePicker } from './EventReferencePicker';
@@ -22,6 +22,8 @@ function EventForm({ locations, organizers, event, onSaved }: EventFormProps) {
   const [start, setStart] = useState(event?.start_time.slice(0, 16).replace(' ', 'T') ?? '');
   const [end, setEnd] = useState(event?.end_time.slice(0, 16).replace(' ', 'T') ?? '');
   const formId = event ? 'editEventForm' : 'createEventForm';
+  const listedYear = studentOption(event?.target_year_level, years);
+  const savedUnlistedYear = listedYear ? null : event?.target_year_level;
   useEffect(() => {
     if (result?.event) onSaved(result.event);
   }, [result, onSaved]);
@@ -121,9 +123,10 @@ function EventForm({ locations, organizers, event, onSaved }: EventFormProps) {
                 </label>
                 <label className="form-label">
                   Year level
-                  <select className="form-select" name="target_year_level" defaultValue={event?.target_year_level ?? ''}>
+                  <select className="form-select" name="target_year_level" defaultValue={listedYear ?? savedUnlistedYear ?? ''}>
+                    {savedUnlistedYear && <option value={savedUnlistedYear}>Keep current year restriction</option>}
                     <option value="">All Year Levels</option>
-                    {[...new Set([...years, event?.target_year_level].filter(Boolean))].map(value => <option key={value}>{value}</option>)}
+                    {years.map(year => <option key={year}>{year}</option>)}
                   </select>
                 </label>
                 <label className="form-label cabecs-form-wide">

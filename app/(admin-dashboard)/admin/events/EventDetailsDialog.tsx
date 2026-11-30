@@ -24,7 +24,7 @@ export function EventDetailsDialog({ event, onClose }: { event: EventRecord; onC
     return [
       { title: 'By Department', counts: byDepartment, colors: byDepartment.map(([name]) => departmentColors[name] ?? '#4e73df') },
       { title: 'By Course', counts: attendanceCounts(rows, 'course'), colors: '#4e73df' },
-      { title: 'By Year Level', counts: attendanceCounts(rows, 'yearLevel', years.slice(0, 4)), colors: '#36b9cc' },
+      { title: 'By Year Level', counts: attendanceCounts(rows, 'yearLevel', years), colors: '#36b9cc' },
     ];
   }, [rows]);
 

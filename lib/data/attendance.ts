@@ -216,9 +216,10 @@ async function recordAttendance(eventId, studentId, code, expectedAction?: 'chec
       'order by (user_id=$1) desc nulls last limit 1 for update', [participantId, eventId, guestId]);
     if (expectedAction === 'check_in' && existing) fail(409, 'You already have an attendance record for this event.');
     if (expectedAction === 'check_out' && !existing?.check_in_time) fail(409, 'Check in before checking out.');
+    const checkInYear = studentOption(existing?.recorded_year_level, years);
     if (expectedAction === 'check_out' && existing?.guest_student_id && details &&
         (normalize(details.name) !== normalize(existing.student_name) || !matchesCourse(existing.recorded_course ?? existing.guest_course, details.course) ||
-        (existing.recorded_year_level && details.yearLevel !== studentOption(existing.recorded_year_level, years)))) {
+        (checkInYear && details.yearLevel !== checkInYear))) {
       fail(400, 'Use the same name, course, and year level you entered at check-in.');
     }
     if (existing && (!existing.check_in_time || existing.check_out_time)) fail(409, 'Attendance is already closed for this student.');

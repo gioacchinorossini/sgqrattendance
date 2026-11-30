@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { AdminDialog } from '@/admin-ui/dialog';
 import { dateText, departments, downloadCsv, genders, label, years } from '@/lib/client';
-import { courseOptions, departmentForCourse, normalizeCourse } from '@/lib/student-options';
+import { courseOptions, departmentForCourse, normalizeCourse, studentOption } from '@/lib/student-options';
 import type { AttendanceRecord } from '@/lib/data/attendance';
 import type { UserRow } from '@/lib/data/users';
 import { readUserAttendance, saveUser } from './actions';
@@ -17,6 +17,8 @@ export function UserModal({ user, onClose, onSave }: { user: UserRow | null; onC
   const [course, setCourse] = useState(normalizeCourse(user?.course) ?? user?.course ?? '');
   const [pending, startTransition] = useTransition();
   const department = departmentForCourse(course);
+  const listedYear = studentOption(user?.year_level, years);
+  const savedUnlistedYear = listedYear ? null : user?.year_level;
 
   return <AdminDialog title={user ? 'Edit User' : 'Add User'} onClose={onClose} footer={<>
     <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
@@ -49,8 +51,9 @@ export function UserModal({ user, onClose, onSave }: { user: UserRow | null; onC
         : <label className="form-label">Department<select name="department" className="form-select" defaultValue={user?.department ?? ''}>
         <option value="">Select department</option>{choices(departments, user?.department).map(value => <option key={value}>{value}</option>)}
       </select></label>}
-      <label className="form-label">Year level<select name="year_level" className="form-select" defaultValue={user?.year_level ?? ''}>
-        <option value="">Select year level</option>{choices(years, user?.year_level).map(value => <option key={value}>{value}</option>)}
+      <label className="form-label">Year level<select name="year_level" className="form-select" defaultValue={listedYear ?? savedUnlistedYear ?? ''}>
+        {savedUnlistedYear && <option value={savedUnlistedYear}>Keep current year level</option>}
+        <option value="">Select year level</option>{years.map(year => <option key={year}>{year}</option>)}
       </select></label>
       <label className="form-label">Gender<select name="gender" className="form-select" defaultValue={user?.gender ?? ''}>
         <option value="">Select gender</option>{genders.map(value => <option value={value} key={value}>{label(value)}</option>)}
