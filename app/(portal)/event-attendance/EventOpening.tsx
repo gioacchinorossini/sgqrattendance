@@ -11,6 +11,12 @@ export type AttendanceEventHeading = {
 
 const timeFormat = new Intl.DateTimeFormat('en', { timeStyle: 'short', timeZone: 'Asia/Manila' });
 
+export function EventLogo({ intro = false }: { intro?: boolean }) {
+  return <div className={intro ? styles.introLogo : styles.logo}>
+    <Image src="/sg-logo.png" alt={intro ? '' : 'SG Logo'} width={68} height={68} loading="eager" fetchPriority="high" unoptimized />
+  </div>;
+}
+
 export function EventOpening({ event, checkingOut, closedMessage }: {
   event: AttendanceEventHeading;
   checkingOut: boolean;
@@ -26,16 +32,13 @@ export function EventOpening({ event, checkingOut, closedMessage }: {
 
   return (
     <header className={styles.opening}>
-      <div className={styles.logo}>
-        <Image src="/sg-logo.png" alt="SG Logo" width={68} height={68} loading="eager" fetchPriority="high" unoptimized />
-      </div>
+      <EventLogo />
 
       <div className={styles.eventCard}>
-        <div className={styles.eventCardAccent} aria-hidden="true" />
         <div className={styles.eventCardBody}>
           <div className={styles.badges}>
             <span className={closedMessage ? `${styles.actionBadge} ${styles.closedBadge}` : styles.actionBadge}>
-              <span className={styles.actionDot} aria-hidden="true" />
+              {!closedMessage && <span className={styles.actionDot} aria-hidden="true" />}
               {closedMessage ? 'Attendance closed' : actionLabel}
             </span>
           </div>

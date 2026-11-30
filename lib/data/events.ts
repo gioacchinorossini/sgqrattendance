@@ -27,7 +27,7 @@ export type EventRecord = {
 
 export const eventAttendanceClosed = `end_time <= ${now}`;
 export const eventAttendanceClosedMessage = 'Attendance is closed because this event has ended.';
-export const eventAttendanceNotOpenMessage = 'Attendance is currently closed. Check with event staff and reload this page.';
+export const eventAttendanceNotOpenMessage = 'Attendance is currently closed. Reload this page Later.';
 
 type EventAnalyticsRow = EventRecord & {
   status: 'active' | 'upcoming' | 'completed' | 'inactive'; total_attendees: number;
@@ -98,7 +98,7 @@ export function createEventQrLink(eventId: string, action: 'check_in' | 'check_o
     fail(503, 'The event QR address is invalid.');
   }
   if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password ||
-      base.pathname !== '/' || base.search || base.hash) {
+    base.pathname !== '/' || base.search || base.hash) {
     fail(503, 'The event QR address must be an HTTP or HTTPS origin.');
   }
   return { code, url: new URL(path, base.origin).href };

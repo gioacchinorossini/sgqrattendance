@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AuthForm } from '@/components/auth';
@@ -13,7 +14,7 @@ import { authErrorMessage } from '@/lib/auth-flow';
 import { eventAttendancePath } from '@/lib/event-attendance-link';
 import { normalizeCourse, studentOption, years } from '@/lib/student-options';
 import { AttendanceForm } from './AttendanceForm';
-import { EventOpening, type AttendanceEventHeading } from './EventOpening';
+import { EventLogo, EventOpening, type AttendanceEventHeading } from './EventOpening';
 
 export const metadata: Metadata = {
   title: 'Event attendance | SG Attendance',
@@ -32,12 +33,46 @@ function ScanShell({
   closedMessage?: string;
   children?: ReactNode;
 }) {
-  return <div className="scan-shell">
+  return <div className="scan-shell" data-opening={event ? '' : undefined}>
+    {event && <div className="scan-intro" aria-hidden="true">
+      <EventLogo intro />
+      <div className="scan-footer scan-intro-footer"><FooterContents /></div>
+    </div>}
     <main className="scan-container">
       {event ? <EventOpening event={event} checkingOut={checkingOut} closedMessage={closedMessage} /> : <div className="scan-header"><h1>Event attendance</h1></div>}
       {children && <div className={event ? 'scan-body-reveal' : undefined}>{children}</div>}
     </main>
+    <footer className="scan-footer"><FooterContents /></footer>
   </div>;
+}
+
+function FooterContents() {
+  return <>
+    <div className="scan-footer-branding">
+      <div className="scan-footer-branches">
+        <div className="scan-footer-branch">
+          <Image src="/sg-logo.png" alt="" width={40} height={40} unoptimized />
+          <div><p>CSA-B Student Government</p><small>Executive Branch and Overall</small></div>
+        </div>
+        <div className="scan-footer-branch">
+          <Image src="/legislative.jpg" alt="" width={40} height={40} />
+          <div><p>CSA-B Student Senate</p><small>Legislative Branch</small></div>
+        </div>
+      </div>
+      <div className="scan-footer-contact">
+        <span className="scan-footer-contact-item">
+          <Image src="/attendance-footer/envelope.svg" alt="" width={16} height={16} unoptimized />
+          <span>sgcsab.edu.ph</span>
+        </span>
+        <span className="scan-footer-contact-item">
+          <Image src="/attendance-footer/instagram.svg" alt="Instagram" width={16} height={16} unoptimized />
+          <Image src="/attendance-footer/tiktok.svg" alt="TikTok" width={16} height={16} unoptimized />
+          <span>@csab_sg</span>
+        </span>
+      </div>
+    </div>
+    <small>made by Xian James Longno</small>
+  </>;
 }
 
 function Unavailable({ message }: { message: string }) {
@@ -75,13 +110,13 @@ export default async function EventAttendancePage({ searchParams }: {
   );
   if (!event) return <Unavailable message="This event is unavailable for student QR scanning." />;
   const checkingOut = scan.action === 'check_out';
-  if (event.attendance_closed || !event.attendance_is_open) return <ScanShell event={event} checkingOut={checkingOut}
+  if (event.attendance_closed || !event.attendance_is_open) return <ScanShell key={code} event={event} checkingOut={checkingOut}
     closedMessage={event.attendance_closed ? eventAttendanceClosedMessage : eventAttendanceNotOpenMessage} />;
   const account = await getSession();
   const user = account?.role === 'student' ? account : null;
   if (user && !eligible(event, user)) return <Unavailable message="This event is restricted to another audience." />;
 
-  if (!user && event.require_sign_in !== false) return <ScanShell event={event} checkingOut={checkingOut}>
+  if (!user && event.require_sign_in !== false) return <ScanShell key={code} event={event} checkingOut={checkingOut}>
     <AuthForm embedded eventCode={code} eventTitle={event.title} error={authErrorMessage(authError)} switchingAccount={Boolean(account)} />
   </ScanShell>;
 
@@ -93,7 +128,7 @@ export default async function EventAttendancePage({ searchParams }: {
     yearLevel: studentOption(user.yearLevel, years),
   } : undefined;
 
-  return <ScanShell event={event} checkingOut={checkingOut}>
+  return <ScanShell key={code} event={event} checkingOut={checkingOut}>
     <AttendanceForm
       key={code}
       code={code}

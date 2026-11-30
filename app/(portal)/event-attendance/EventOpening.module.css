@@ -5,21 +5,27 @@
   margin-bottom: 18px;
 }
 
-.logo {
+.opening:last-child { margin-bottom: 0; }
+
+.logo,
+.introLogo {
   position: relative;
   z-index: 2;
   display: grid;
   place-items: center;
   width: 92px;
   height: 92px;
-  margin-bottom: -44px;
-  border: 1px solid var(--line);
+  border: 2px solid var(--accent);
   border-radius: 50%;
   background: #fff;
   overflow: hidden;
 }
 
-.logo img {
+.logo { margin-bottom: -44px; }
+.introLogo { width: var(--scan-intro-logo-size, 92px); height: var(--scan-intro-logo-size, 92px); }
+
+.logo img,
+.introLogo img {
   width: 72px;
   height: 72px;
   object-fit: contain;
@@ -31,11 +37,6 @@
   border: 1px solid var(--line);
   border-radius: 24px;
   overflow: hidden;
-}
-
-.eventCardAccent {
-  height: 6px;
-  background: linear-gradient(90deg, #8c0004 0%, #b30006 50%, #df3b42 100%);
 }
 
 .eventCardBody {
@@ -164,31 +165,26 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .logo {
-    animation: raise-logo 1050ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: finish-logo-rise 300ms 760ms ease-out both;
   }
 
   .eventCard {
-    animation: reveal-event 440ms 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: reveal-event 360ms 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .introLogo {
+    animation: lift-intro-logo 540ms 420ms ease-in-out both;
   }
 }
 
-@keyframes raise-logo {
-  0% {
-    opacity: 0;
-    transform: translateY(calc(42svh - 60px)) scale(0.75);
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(calc(42svh - 60px)) scale(1.08);
-  }
-  48% {
-    opacity: 1;
-    transform: translateY(calc(42svh - 60px)) scale(1);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+@keyframes lift-intro-logo {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(clamp(-160px, -22dvh, -50px)); }
+}
+
+@keyframes finish-logo-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes reveal-event {
