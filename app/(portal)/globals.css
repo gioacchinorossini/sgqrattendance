@@ -171,13 +171,25 @@ dialog::backdrop { background: #17223377; }
 
 /* SG Attendance student scan UI */
 .auth-shell-event { background: #f7f8fa; }
-.auth-embedded { background: #fff; }
+.auth-embedded { background: transparent; }
 .scan-shell {
+  --scan-intro-delay: 1500ms;
+  --scan-intro-reveal: calc(var(--scan-intro-delay) + 340ms);
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--surface);
+  background: #fff;
+}
+.scan-shell::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(#fff9da59, #fff9da59), url('/backgroundsg.jpg') center / cover no-repeat;
+  pointer-events: none;
+  content: '';
 }
 .scan-container {
   display: flex;
@@ -186,6 +198,11 @@ dialog::backdrop { background: #17223377; }
   flex: 1;
   width: min(100%, 640px); margin-inline: auto; padding: clamp(16px, 4vw, 32px) 16px;
 }
+.scan-footer-strip {
+  flex-shrink: 0;
+  padding-top: 20px;
+  background: linear-gradient(transparent, #191700b8 22px, #191700d1);
+}
 .scan-footer {
   display: grid;
   flex-shrink: 0;
@@ -193,7 +210,7 @@ dialog::backdrop { background: #17223377; }
   width: min(100%, 640px);
   margin-inline: auto;
   padding: 0 clamp(10px, 3vw, 16px) max(8px, env(safe-area-inset-bottom));
-  color: var(--muted);
+  color: #fff;
   text-align: center;
 }
 .scan-footer-branding {
@@ -208,19 +225,30 @@ dialog::backdrop { background: #17223377; }
   gap: clamp(6px, 2vw, 20px);
 }
 .scan-footer-branch { display: flex; align-items: center; min-width: 0; gap: clamp(4px, 1.5vw, 8px); text-align: left; }
-.scan-footer-branch > img { flex: none; width: clamp(24px, 7.5vw, 40px); height: auto; border-radius: 50%; object-fit: contain; }
+.scan-footer-branch > img {
+  flex: none; width: clamp(24px, 7.5vw, 40px); height: auto; border-radius: 50%; object-fit: contain;
+}
 .scan-footer-branch p { font-size: clamp(.5rem, calc(2.8vw - .4px), .875rem); font-weight: 650; line-height: 1.25; }
-.scan-footer small { display: block; font-size: clamp(.6875rem, 3vw, .75rem); line-height: 1.3; }
+.scan-footer small { display: block; color: inherit; font-size: clamp(.6875rem, 3vw, .75rem); line-height: 1.3; }
 .scan-footer-branch small { font-size: clamp(.5rem, calc(2.7vw - .4px), .75rem); }
 .scan-footer-contact, .scan-footer-contact-item { display: flex; align-items: center; justify-content: center; }
 .scan-footer-contact { flex-wrap: wrap; gap: 4px clamp(8px, 3vw, 18px); font-size: clamp(.75rem, 3.3vw, .8125rem); }
 .scan-footer-contact-item { gap: clamp(4px, 1.5vw, 6px); white-space: nowrap; }
-.scan-footer-contact-item img { width: clamp(13px, 4vw, 16px); height: auto; opacity: .7; }
+.scan-footer-contact-item img {
+  width: clamp(13px, 4vw, 16px); height: auto;
+  filter: brightness(0) invert(1);
+}
 .scan-intro { display: none; }
 @media (prefers-reduced-motion: no-preference) {
+  .scan-shell[data-opening]::before {
+    animation: fade-scan-background 540ms var(--scan-intro-delay) ease-in-out both;
+  }
   .scan-intro {
     --scan-intro-logo-size: 92px;
     --scan-intro-gap: 24px;
+    --scan-intro-title-gap: .5rem;
+    --scan-intro-title-size: clamp(1.2rem, 5vw, 1.6rem);
+    --scan-intro-title-height: calc(var(--scan-intro-title-size) * 1.25);
     position: fixed;
     inset: 0;
     z-index: 3;
@@ -229,24 +257,37 @@ dialog::backdrop { background: #17223377; }
     justify-items: center;
     gap: var(--scan-intro-gap);
     pointer-events: none;
-    animation: dismiss-scan-intro 980ms step-end forwards;
+    animation: dismiss-scan-intro 560ms var(--scan-intro-delay) step-end forwards;
+  }
+  .scan-intro-heading { display: grid; justify-items: center; gap: var(--scan-intro-title-gap); }
+  .scan-intro-title {
+    color: #242419;
+    font-size: var(--scan-intro-title-size);
+    font-weight: 700;
+    line-height: var(--scan-intro-title-height);
+    text-align: center;
+    animation: fade-scan-intro-title 240ms var(--scan-intro-delay) ease-out both;
   }
   .scan-intro-footer {
-    animation: slide-intro-footer 540ms 420ms ease-in-out both;
+    color: #242419;
+    animation: slide-intro-footer 540ms var(--scan-intro-delay) ease-in-out both;
   }
+  .scan-intro-footer .scan-footer-contact-item img { filter: none; }
   .scan-body-reveal {
-    animation: scan-body-in 360ms 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: scan-body-in 360ms calc(var(--scan-intro-reveal) + 40ms) cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-  .scan-shell[data-opening] > .scan-footer {
-    animation: settle-scan-footer 300ms 760ms ease-out both;
+  .scan-shell[data-opening] > .scan-footer-strip {
+    animation: settle-scan-footer 300ms var(--scan-intro-reveal) ease-out both;
   }
 }
+@keyframes fade-scan-background { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-scan-intro-title { to { opacity: 0; } }
 @keyframes dismiss-scan-intro { to { visibility: hidden; } }
 @keyframes slide-intro-footer {
   from { opacity: 1; transform: translateY(0); }
   to {
     opacity: 0;
-    transform: translateY(max(0px, calc((100dvh - var(--scan-intro-logo-size) - var(--scan-intro-gap)) / 2 - 50%)));
+    transform: translateY(max(0px, calc((100dvh - var(--scan-intro-logo-size) - var(--scan-intro-title-gap) - var(--scan-intro-title-height) - var(--scan-intro-gap)) / 2 - 50%)));
   }
 }
 @keyframes settle-scan-footer {

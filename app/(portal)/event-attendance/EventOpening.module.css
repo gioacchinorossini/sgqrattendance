@@ -33,9 +33,10 @@
 
 .eventCard {
   width: 100%;
-  background: #fff;
-  border: 1px solid var(--line);
+  background: linear-gradient(115deg, #bc292b, #c43a20);
+  border: 1px solid transparent;
   border-radius: 24px;
+  color: #fff;
   overflow: hidden;
 }
 
@@ -59,10 +60,10 @@
   align-items: center;
   gap: 7px;
   padding: 4px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid #ffffff38;
   border-radius: 999px;
-  background: #f8f9fa;
-  color: var(--ink);
+  background: #792e4b;
+  color: #fff;
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -72,17 +73,17 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: #ffe2d6;
 }
 
 .closedBadge {
-  border-color: #edc9cf;
-  background: #fff0f0;
-  color: var(--accent-deep);
+  border-color: #fff1e8;
+  background: #fff1e8;
+  color: #70233c;
 }
 
 .closedMessage {
-  color: var(--muted);
+  color: #fff;
   font-size: .875rem;
 }
 
@@ -92,7 +93,7 @@
   font-weight: 780;
   letter-spacing: -0.025em;
   line-height: 1.2;
-  color: var(--ink);
+  color: inherit;
   overflow-wrap: anywhere;
 }
 
@@ -110,9 +111,9 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid #edf0f4;
+  border: 1px solid #ffffff21;
   border-radius: 16px;
-  background: #f8f9fb;
+  background: #792e4b;
   min-width: 0;
 }
 
@@ -126,8 +127,8 @@
   flex: 0 0 34px;
   height: 34px;
   border-radius: 10px;
-  background: #fff0f0;
-  color: var(--accent);
+  background: #ffffff1a;
+  color: #ffe4e8;
 }
 
 .metaItem > div {
@@ -141,20 +142,20 @@
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #747775;
+  color: #ffe4e8;
 }
 
 .metaValue {
   font-size: 0.86rem;
   font-weight: 650;
-  color: var(--ink);
+  color: #fff;
   overflow-wrap: anywhere;
 }
 
 .timeZone {
   font-size: 0.72rem;
   font-weight: 600;
-  color: var(--muted);
+  color: #ffe4e8;
 }
 
 @media (max-width: 520px) {
@@ -165,15 +166,15 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .logo {
-    animation: finish-logo-rise 300ms 760ms ease-out both;
+    animation: finish-logo-rise 300ms var(--scan-intro-reveal) ease-out both;
   }
 
   .eventCard {
-    animation: reveal-event 360ms 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: reveal-event 360ms var(--scan-intro-reveal) cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .introLogo {
-    animation: lift-intro-logo 540ms 420ms ease-in-out both;
+    animation: lift-intro-logo 540ms var(--scan-intro-delay) ease-in-out both;
   }
 }
 

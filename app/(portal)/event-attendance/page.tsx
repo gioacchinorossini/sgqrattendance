@@ -35,14 +35,19 @@ function ScanShell({
 }) {
   return <div className="scan-shell" data-opening={event ? '' : undefined}>
     {event && <div className="scan-intro" aria-hidden="true">
-      <EventLogo intro />
+      <div className="scan-intro-heading">
+        <EventLogo intro />
+        <p className="scan-intro-title">CSAB-Student Government</p>
+      </div>
       <div className="scan-footer scan-intro-footer"><FooterContents /></div>
     </div>}
     <main className="scan-container">
       {event ? <EventOpening event={event} checkingOut={checkingOut} closedMessage={closedMessage} /> : <div className="scan-header"><h1>Event attendance</h1></div>}
       {children && <div className={event ? 'scan-body-reveal' : undefined}>{children}</div>}
     </main>
-    <footer className="scan-footer"><FooterContents /></footer>
+    <footer className="scan-footer-strip">
+      <div className="scan-footer"><FooterContents /></div>
+    </footer>
   </div>;
 }
 
