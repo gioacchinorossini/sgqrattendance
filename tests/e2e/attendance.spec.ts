@@ -31,7 +31,9 @@ async function selectAttendanceCourse(page: Page, course: string) {
 async function enterAttendanceSection(page: Page, section: string) {
   await page.getByRole('button', { name: /^Section:/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Enter section' });
-  await dialog.getByLabel('Section', { exact: true }).fill(section);
+  const input = dialog.getByLabel('Section', { exact: true });
+  await input.fill(section);
+  await expect(input).toHaveValue(section.toUpperCase());
   await dialog.getByRole('button', { name: 'Save section' }).click();
 }
 
@@ -216,7 +218,7 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await selectAttendanceCourse(guest, 'BSIT');
       await selectAttendanceYear(guest, '2nd Year');
       await expect(guest.getByText('Department: CABECS', { exact: true })).toBeVisible();
-      await enterAttendanceSection(guest, '2A');
+      await enterAttendanceSection(guest, 'a');
       await guest.getByRole('button', { name: 'Continue' }).click();
     }
     try {
@@ -287,7 +289,7 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await expect(student.getByLabel('Student ID')).toHaveValue(studentNumber);
       await expect(student.getByRole('button', { name: /^Course: BSIT/ })).toBeVisible();
       await expect(student.getByRole('button', { name: 'Year level: 3rd Year' })).toBeVisible();
-      await enterAttendanceSection(student, '2A');
+      await enterAttendanceSection(student, 'a');
       await student.getByRole('button', { name: 'Continue' }).click();
       await student.getByRole('button', { name: 'Record Attendance' }).click();
       await expect(student.getByRole('heading', { name: 'Attendance Recorded!' })).toBeVisible();
@@ -347,7 +349,7 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await guest.getByLabel('Full name').fill('Timing Test Guest');
       await selectAttendanceCourse(guest, 'BSIT');
       await selectAttendanceYear(guest, '2nd Year');
-      await enterAttendanceSection(guest, '2A');
+      await enterAttendanceSection(guest, 'a');
       await guest.getByRole('button', { name: 'Continue' }).click();
       const record = guest.getByRole('button', { name: 'Record Attendance' });
       await expect(record).toBeEnabled();

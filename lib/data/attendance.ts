@@ -147,12 +147,14 @@ export async function scanEventCode(body, user: { id: string; role: string } | n
   const yearLevel = studentOption(body.yearLevel, years);
   if (!course) fail(400, 'Choose a course from the list.');
   if (!yearLevel) fail(400, 'Choose a year level from the list.');
+  const section = typeof body.section === 'string' ? body.section.trim() : '';
+  if (!/^[a-z]$/i.test(section)) fail(400, 'Enter one letter from A to Z for the section.');
   const details = {
     studentId: text(body.studentId, 'student ID', 50, { required: true }),
     name: text(body.name, 'name', 100, { required: true }),
     course,
     yearLevel,
-    section: text(body.section, 'section', 50, { required: true }),
+    section: section.toUpperCase(),
     position: { latitude: body.latitude, longitude: body.longitude },
   };
   return recordAttendance(code.eventId, user?.id, code, code.action, details);

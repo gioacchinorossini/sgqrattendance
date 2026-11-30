@@ -8,13 +8,13 @@ import type { EventVenue } from '@/lib/data/event-venue';
 import { courseOptions, departmentForCourse, years } from '@/lib/student-options';
 import { submitEventAttendance } from './actions';
 import { AttendanceCoursePicker, DepartmentLogo } from './AttendanceCoursePicker';
-import { AttendanceVenueMap } from './AttendanceVenueMap';
+import { AttendanceVenueMap, type AttendancePosition } from './AttendanceVenueMap';
 
 const fields = {
   studentId: { name: 'studentId', label: 'Student ID Number', maxLength: 50, placeholder: '00-0000-000' },
   name: { name: 'name', label: 'Full Name', maxLength: 100, placeholder: 'Juan Dela Cruz', autoComplete: 'name' },
   course: { name: 'course', label: 'Course', options: courseOptions },
-  section: { name: 'section', label: 'Section', maxLength: 50, placeholder: 'e.g. 2A' },
+  section: { name: 'section', label: 'Section', maxLength: 1, placeholder: 'e.g. A' },
   yearLevel: { name: 'yearLevel', label: 'Year level', options: years },
 } as const;
 
@@ -91,7 +91,7 @@ export function AttendanceForm({
     section: '',
   });
   const [locating, setLocating] = useState(false);
-  const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [coords, setCoords] = useState<AttendancePosition | null>(null);
   const [locationError, setLocationError] = useState('');
   const locationAttempt = useRef(0);
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -126,7 +126,7 @@ export function AttendanceForm({
     navigator.geolocation.getCurrentPosition(
       ({ coords: pos }) => {
         if (attempt !== locationAttempt.current) return;
-        setCoords({ latitude: pos.latitude, longitude: pos.longitude });
+        setCoords({ latitude: pos.latitude, longitude: pos.longitude, accuracy: pos.accuracy });
         setLocating(false);
       },
       error => {
@@ -250,10 +250,13 @@ export function AttendanceForm({
           {picker === 'section' && <Dialog title="Enter section" onClose={() => setPicker(null)}>
             <form className="scan-picker-dialog stack" onSubmit={event => {
               event.preventDefault();
-              const value = String(new FormData(event.currentTarget).get('section') ?? '').trim();
-              if (value) saveDetail('section', value);
+              const value = String(new FormData(event.currentTarget).get('section') ?? '');
+              if (/^[A-Z]$/.test(value)) saveDetail('section', value);
             }}>
-              <Field {...fields.section} defaultValue={values.section} required pattern={String.raw`.*\S.*`} />
+              <Field {...fields.section} defaultValue={values.section} required pattern="[A-Z]" onChange={event => {
+                const input = event.currentTarget;
+                input.value = input.value.replace(/[^a-z]/gi, '').slice(0, 1).toUpperCase();
+              }} />
               <button type="submit" className="primary scan-pill-btn">Save section</button>
             </form>
           </Dialog>}
