@@ -1,0 +1,12 @@
+/node_modules/
+/.next/
+/.next-https/
+/next-env.d.ts
+/*.tsbuildinfo
+/.env*
+!/.env.example
+/public/admin-assets/dashboard.js
+/public/admin-assets/chunks/
+/public/admin-assets/location-map.css
+/public/admin-assets/vendor.css
+/public/admin-assets/fonts/

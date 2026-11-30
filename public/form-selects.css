@@ -1,0 +1,61 @@
+:is(.cabecs-admin .form-select, .field select):not([multiple]):not([size]) {
+    appearance: none;
+    border-radius: 14px;
+    padding-inline-end: 2.35rem;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+        linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: calc(100% - 17px) center, calc(100% - 12px) center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+    :is(.cabecs-admin .form-select, .field select):not([multiple]):not([size]),
+    :is(.cabecs-admin .form-select, .field select):not([multiple]):not([size])::picker(select) {
+        appearance: base-select;
+    }
+
+    :is(.cabecs-admin .form-select, .field select):not([multiple]):not([size]) {
+        display: flex;
+        align-items: center;
+        gap: .55rem;
+        min-inline-size: 0;
+        background-image: none;
+        padding-inline-end: .85rem;
+    }
+
+    :is(.cabecs-admin .form-select, .field select)::picker-icon {
+        color: var(--cabecs-red, var(--accent, #b30006));
+        margin-inline-start: auto;
+    }
+
+    :is(.cabecs-admin .form-select, .field select)::picker(select) {
+        max-block-size: min(19rem, 55dvh);
+        max-inline-size: calc(100vw - 24px);
+        margin-block: 6px;
+        padding: 5px;
+        border: 1px solid var(--cabecs-border, var(--line, #e1e3e1));
+        border-radius: 15px;
+        background: #fff;
+        color: var(--cabecs-text, var(--ink, #1f1f1f));
+        box-shadow: 0 12px 32px #20212424;
+    }
+
+    :is(.cabecs-admin .form-select, .field select) option {
+        min-block-size: 40px;
+        padding: 8px 12px;
+        border-radius: 9px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    :is(.cabecs-admin .form-select, .field select) option:checked {
+        background: #fff0f0;
+        color: var(--cabecs-red, var(--accent, #b30006));
+    }
+
+    :is(.cabecs-admin .form-select, .field select) option:is(:hover, :focus-visible) {
+        background: #f3f5f7;
+    }
+}
