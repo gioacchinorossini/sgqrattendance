@@ -15,7 +15,7 @@ export function AttendanceVenueMap({ venue, position }: {
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [mapLayers, setMapLayers] = useState<{ map: LeafletMap; studentMarker: CircleMarker } | null>(null);
-  const [mapError, setMapError] = useState(false);
+  const [mapError, setMapError] = useState('');
   const [time, setTime] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -36,7 +36,7 @@ export function AttendanceVenueMap({ venue, position }: {
         const { default: L } = await import('leaflet');
         if (!active || !container.current) return;
         const center = L.latLng(latitude, longitude);
-        const preview = L.map(container.current, { scrollWheelZoom: false, dragging: false });
+        const preview = L.map(container.current, { scrollWheelZoom: false, dragging: false }).setView(center, 15);
         map = preview;
         const radius = L.circle(center, {
           radius: radius_meters, color: '#b42318', weight: 2, fillOpacity: 0.13, interactive: false,
@@ -47,21 +47,23 @@ export function AttendanceVenueMap({ venue, position }: {
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
           referrerPolicy: 'strict-origin',
         });
-        tiles.on('tileerror', () => { if (active) setMapError(true); });
-        tiles.on('tileload', () => { if (active) setMapError(false); });
+        tiles.on('tileerror', () => { if (active) setMapError('Map tiles could not load.'); });
+        tiles.on('tileload', () => { if (active) setMapError(''); });
         tiles.addTo(preview);
         L.marker(center, {
           icon: L.divIcon({ className: styles.pin, iconSize: [24, 24], iconAnchor: [12, 24] }),
           title: 'Event venue', keyboard: false, interactive: false,
         }).addTo(preview);
         const studentMarker = L.circleMarker(center, {
-          radius: 7, color: '#fff', weight: 2, fillColor: '#075ea7', fillOpacity: 1, interactive: false,
+          radius: 7, color: '#fff', weight: 2, fillColor: '#792e4b', fillOpacity: 1, interactive: false,
         });
         setMapLayers({ map: preview, studentMarker });
-        observer = new ResizeObserver(() => preview.invalidateSize({ pan: false }));
-        observer.observe(container.current);
+        if (typeof ResizeObserver !== 'undefined') {
+          observer = new ResizeObserver(() => preview.invalidateSize({ pan: false }));
+          observer.observe(container.current);
+        }
       } catch {
-        if (active) setMapError(true);
+        if (active) setMapError('Venue map could not start.');
       }
     }
 
@@ -86,6 +88,8 @@ export function AttendanceVenueMap({ venue, position }: {
       <span>{dateFormat.format(time)}</span>
       <time dateTime={time.toISOString()}>{timeFormat.format(time)}</time>
     </div>}
-    {(!venue || mapError) && <p className={styles.message} role="status">Venue map unavailable</p>}
+    {(!venue || mapError) && <p className={styles.message} role="status">
+      {venue ? mapError : 'The event has no saved GPS pin and radius.'}
+    </p>}
   </div>;
 }

@@ -67,7 +67,7 @@ export function AuthForm({ register = false, eventCode, eventTitle, error, switc
           <button type="submit" className="primary">{register ? 'Create account' : 'Sign in'}</button>
         </form>
         <p className="muted auth-switch">{register ? 'Already registered?' : 'New student?'} <Link href={register
-          ? (eventCode ? eventAttendancePath(eventCode) : '/')
+          ? (eventCode ? eventAttendancePath(eventCode, true) : '/')
           : (eventCode ? '/register?' + new URLSearchParams({ eventCode }) : '/register')}>{register ? 'Sign in' : 'Create an account'}</Link></p>
         {!register && !eventCode && <p className="muted auth-switch"><a href="/admin/login">Administrator sign-in</a></p>}
       </div>

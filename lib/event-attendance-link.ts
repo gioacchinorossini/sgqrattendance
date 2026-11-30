@@ -1,5 +1,5 @@
-export function eventAttendancePath(code: string) {
-  return '/event-attendance?' + new URLSearchParams({ code });
+export function eventAttendancePath(code: string, start = false) {
+  return '/event-attendance?' + new URLSearchParams({ code, ...(start && { start: '1' }) });
 }
 
 export function eventCodeFromScan(value: string) {

@@ -3,14 +3,14 @@
   height: clamp(210px, 37svh, 350px);
   overflow: hidden;
   border-radius: 23px 23px 0 0;
-  background: #e8eef2;
+  background: #f3eaef;
 }
 
 .map {
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: #e8eef2;
+  background: #f3eaef;
 }
 
 .pin::before {
@@ -47,7 +47,7 @@
   justify-items: center;
   padding: 6px 18px;
   border-radius: 999px;
-  background: #075ea7;
+  background: var(--scan-plum);
   color: #fff;
   line-height: 1.2;
   white-space: nowrap;
@@ -61,6 +61,6 @@
   position: absolute;
   inset: 50% 12px auto;
   text-align: center;
-  color: #32465b;
+  color: var(--scan-plum);
   pointer-events: none;
 }

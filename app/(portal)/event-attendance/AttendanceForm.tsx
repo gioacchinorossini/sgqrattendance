@@ -7,19 +7,21 @@ import { campusDate, dateText } from '@/lib/client';
 import type { EventVenue } from '@/lib/data/event-venue';
 import { courseOptions, departmentForCourse, years } from '@/lib/student-options';
 import { submitEventAttendance } from './actions';
+import { AttendanceCoursePicker, DepartmentLogo } from './AttendanceCoursePicker';
 import { AttendanceVenueMap } from './AttendanceVenueMap';
 
 const fields = {
   studentId: { name: 'studentId', label: 'Student ID Number', maxLength: 50, placeholder: '00-0000-000' },
   name: { name: 'name', label: 'Full Name', maxLength: 100, placeholder: 'Juan Dela Cruz', autoComplete: 'name' },
-  course: { name: 'course', label: 'Course', options: courseOptions, optionalLabel: 'Select course' },
+  course: { name: 'course', label: 'Course', options: courseOptions },
   section: { name: 'section', label: 'Section', maxLength: 50, placeholder: 'e.g. 2A' },
   yearLevel: { name: 'yearLevel', label: 'Year level', options: years },
 } as const;
 
 type FieldName = keyof typeof fields;
 const detailPickers = ['yearLevel', 'section'] as const;
-type DetailPicker = (typeof detailPickers)[number];
+type DetailPicker = 'course' | (typeof detailPickers)[number];
+const pickerPrompts = { course: 'Select course', yearLevel: 'Select year level', section: 'Enter section' };
 
 type DefaultValues = Partial<Record<Exclude<FieldName, 'section'>, string>>;
 
@@ -49,7 +51,9 @@ function StudentSummary({ name, studentId, course, section, yearLevel, departmen
       <div><dt>Student ID</dt><dd>{studentId}</dd></div>
       <div><dt>Course and section</dt><dd>{course} · {section}</dd></div>
       <div><dt>Year level</dt><dd>{yearLevel}</dd></div>
-      {department && <div><dt>Department</dt><dd>{department}</dd></div>}
+      {department && <div><dt>Department</dt><dd><span className="scan-department-value">
+        <DepartmentLogo department={department} />{department}
+      </span></dd></div>}
       {status && <div><dt>Status</dt><dd><span className="status" data-status={status}>{statusLabel(status)}</span></dd></div>}
     </dl>
   </div>;
@@ -89,6 +93,7 @@ export function AttendanceForm({
   const [locating, setLocating] = useState(false);
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationError, setLocationError] = useState('');
+  const locationAttempt = useRef(0);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(1);
 
@@ -106,36 +111,36 @@ export function AttendanceForm({
 
   function requestLocation() {
     if (locating) return;
+    const attempt = ++locationAttempt.current;
+    setCoords(null);
     setLocationError('');
-    if (!window.isSecureContext || !navigator.geolocation) {
-      setLocationError('Open the attendance page over HTTPS on a device that supports location access.');
+    if (!window.isSecureContext) {
+      setLocationError('Open the attendance page using a trusted HTTPS address to share your location.');
+      return;
+    }
+    if (!navigator.geolocation) {
+      setLocationError('Open this link in a browser that supports location access, such as Safari or Chrome.');
       return;
     }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords: pos }) => {
+        if (attempt !== locationAttempt.current) return;
         setCoords({ latitude: pos.latitude, longitude: pos.longitude });
         setLocating(false);
       },
       error => {
-        setCoords(null);
+        if (attempt !== locationAttempt.current) return;
         setLocating(false);
         setLocationError(
           error.code === 1
-            ? 'Allow location access in your browser, then tap Retry Location.'
+            ? 'Location access is blocked. In your browser’s settings for this website, set Location to Ask or Allow, then tap Retry Location.'
             : 'Your current location could not be found. Turn on location services and tap Retry Location.',
         );
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
     );
   }
-
-  useEffect(() => {
-    if (step === 2 && !coords && !locating && !locationError) {
-      requestLocation();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
 
   function handleContinue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,15 +150,13 @@ export function AttendanceForm({
       return;
     }
     setStepError('');
+    // Request location during the tap, before rendering the next step.
+    requestLocation();
     setStep(2);
   }
 
   function handleFinalSubmit() {
-    if (locating || pending) return;
-    if (!coords) {
-      requestLocation();
-      return;
-    }
+    if (locating || pending || !coords) return;
     const form = new FormData();
     form.set('code', code);
     form.set('eventId', eventId);
@@ -173,7 +176,7 @@ export function AttendanceForm({
     setPicker(null);
   }
 
-  function renderField(name: FieldName) {
+  function renderField(name: 'studentId' | 'name') {
     const field = fields[name];
     return (
       <Field
@@ -188,6 +191,20 @@ export function AttendanceForm({
         }}
       />
     );
+  }
+
+  function renderPicker(name: DetailPicker) {
+    const field = fields[name];
+    const value = values[name];
+    const selectedCourse = name === 'course' && courseOptions.find(course => course.value === value);
+    const text = selectedCourse ? selectedCourse.text : value || pickerPrompts[name];
+    return <div className="field" key={name}>
+      <span>{field.label}</span>
+      <button type="button" className="scan-picker-trigger" aria-haspopup="dialog" disabled={!interactive}
+        aria-label={`${field.label}: ${text}`} onClick={() => setPicker(name)}>
+        <span className={value ? undefined : 'muted'}>{text}</span>
+      </button>
+    </div>;
   }
 
   return (
@@ -208,18 +225,13 @@ export function AttendanceForm({
           <form method="post" onSubmit={handleContinue} className="stack scan-form">
             {renderField('studentId')}
             {renderField('name')}
-            {renderField('course')}
+            {renderPicker('course')}
             <div className="scan-detail-pickers">
-              {detailPickers.map(name => <div className="field" key={name}>
-                <span>{fields[name].label}</span>
-                <button type="button" className="scan-picker-trigger" aria-haspopup="dialog" disabled={!interactive}
-                  aria-label={`${fields[name].label}: ${values[name] || (name === 'section' ? 'Enter section' : 'Select year level')}`}
-                  onClick={() => setPicker(name)}>
-                  <span className={values[name] ? undefined : 'muted'}>{values[name] || (name === 'section' ? 'Enter section' : 'Select year')}</span>
-                </button>
-              </div>)}
+              {detailPickers.map(renderPicker)}
             </div>
-            {department && <p className="scan-department">Department: <strong>{department}</strong></p>}
+            {department && <p className="scan-department">Department: <strong className="scan-department-value">
+              <DepartmentLogo department={department} />{department}
+            </strong></p>}
             <Notice error>{stepError}</Notice>
             <div className="scan-actions">
               <button className="primary scan-pill-btn" type="submit" disabled={!interactive}>
@@ -227,8 +239,10 @@ export function AttendanceForm({
               </button>
             </div>
           </form>
+          {picker === 'course' && <AttendanceCoursePicker value={values.course} onSelect={value => saveDetail('course', value)}
+            onClose={() => setPicker(null)} />}
           {picker === 'yearLevel' && <Dialog title="Select year level" onClose={() => setPicker(null)}>
-            <div className="scan-picker-dialog scan-year-options">
+            <div className="scan-picker-dialog scan-picker-options">
               {fields.yearLevel.options.map(year => <button key={year} type="button" className="secondary"
                 aria-pressed={values.yearLevel === year} onClick={() => saveDetail('yearLevel', year)}>{year}</button>)}
             </div>
@@ -287,7 +301,7 @@ export function AttendanceForm({
                 </span>
                 {!locating && (
                   <button type="button" className="gps-retry-btn" onClick={requestLocation} disabled={pending}>
-                    {coords ? 'Refresh Location' : 'Retry Location'}
+                    {coords ? 'Refresh Location' : locationError ? 'Retry Location' : 'Use My Location'}
                   </button>
                 )}
               </div>
@@ -307,7 +321,7 @@ export function AttendanceForm({
             <div className="scan-actions scan-record-actions">
               <button
                 type="button"
-                className="primary scan-pill-btn scan-record-button"
+                className="primary scan-pill-btn"
                 onClick={handleFinalSubmit}
                 disabled={locating || pending || !coords}
               >
@@ -322,7 +336,11 @@ export function AttendanceForm({
               <button
                 type="button"
                 className="secondary scan-pill-btn"
-                onClick={() => setStep(1)}
+                onClick={() => {
+                  locationAttempt.current += 1;
+                  setLocating(false);
+                  setStep(1);
+                }}
                 disabled={pending}
               >
                 Edit details

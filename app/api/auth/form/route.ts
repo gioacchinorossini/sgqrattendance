@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   const admin = form.flow === 'admin';
   const registering = form.flow === 'register';
   const eventCode = form.eventCode?.startsWith('attendance-event:') && form.eventCode.length <= 600 ? form.eventCode : '';
-  const eventPath = eventCode ? eventAttendancePath(eventCode) : '';
+  const eventPath = eventCode ? eventAttendancePath(eventCode, true) : '';
   const returnPage = admin ? '/admin/login' : registering
     ? '/register' + (eventCode ? '?' + new URLSearchParams({ eventCode }) : '')
     : eventPath || '/';

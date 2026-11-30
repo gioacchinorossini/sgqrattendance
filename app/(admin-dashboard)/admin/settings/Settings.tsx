@@ -2,6 +2,7 @@
 
 import { useActionState, useState, useTransition } from 'react';
 import { dateText, label } from '@/lib/client';
+import { AttendanceBackgroundSettings } from './AttendanceBackgroundSettings';
 import { saveAttendanceSettings, updateAdminPassword, type AttendanceSettings } from './actions';
 
 const defaults: AttendanceSettings = { enabled: false, minutes: '15', frequency: 'realtime' };
@@ -35,8 +36,8 @@ function ChangePassword() {
   </section>;
 }
 
-export function Settings({ initial, todayEvents, systemStatus, lastUpdated }: {
-  initial: AttendanceSettings; todayEvents: number; systemStatus: string; lastUpdated: string;
+export function Settings({ initial, todayEvents, systemStatus, lastUpdated, backgroundUrl }: {
+  initial: AttendanceSettings; todayEvents: number; systemStatus: string; lastUpdated: string; backgroundUrl: string;
 }) {
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState(initial);
@@ -104,6 +105,7 @@ export function Settings({ initial, todayEvents, systemStatus, lastUpdated }: {
             </div>
           </form>
         </section>
+        <AttendanceBackgroundSettings initialUrl={backgroundUrl} />
         <ChangePassword />
       </div>
       <div className="col-lg-4">

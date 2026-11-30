@@ -21,11 +21,24 @@ async function selectAttendanceYear(page: Page, year: string) {
   await page.getByRole('dialog', { name: 'Select year level' }).getByRole('button', { name: year, exact: true }).click();
 }
 
+async function selectAttendanceCourse(page: Page, course: string) {
+  await page.getByRole('button', { name: /^Course:/ }).click();
+  const picker = page.getByRole('dialog', { name: 'Select course' });
+  await picker.getByRole('searchbox', { name: 'Search courses' }).fill(course);
+  await picker.getByRole('button', { name: `${course} —`, exact: false }).click();
+}
+
 async function enterAttendanceSection(page: Page, section: string) {
   await page.getByRole('button', { name: /^Section:/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Enter section' });
   await dialog.getByLabel('Section', { exact: true }).fill(section);
   await dialog.getByRole('button', { name: 'Save section' }).click();
+}
+
+async function startEventAttendance(page: Page, action: 'Sign in' | 'Sign out' = 'Sign in') {
+  const start = page.getByRole('button', { name: action, exact: true });
+  await continueThroughTunnel(page, start);
+  await start.click();
 }
 
 test('sign-in forms use POST with JavaScript disabled', async ({ browser, baseURL }) => {
@@ -200,7 +213,7 @@ test.describe('attendance backed by Supabase fixtures', () => {
     async function fillGuestDetails(guest: Page) {
       await guest.getByLabel('Student ID').fill(guestNumber);
       await guest.getByLabel('Full name').fill('Attendance Test Guest');
-      await guest.getByRole('combobox', { name: 'Course' }).selectOption('BSIT');
+      await selectAttendanceCourse(guest, 'BSIT');
       await selectAttendanceYear(guest, '2nd Year');
       await expect(guest.getByText('Department: CABECS', { exact: true })).toBeVisible();
       await enterAttendanceSection(guest, '2A');
@@ -209,7 +222,7 @@ test.describe('attendance backed by Supabase fixtures', () => {
     try {
       const guest = await context.newPage();
       await guest.goto(url.href);
-      await continueThroughTunnel(guest, guest.getByLabel('Student ID'));
+      await startEventAttendance(guest);
       expect(await guest.evaluate(() => window.isSecureContext)).toBe(true);
       await fillGuestDetails(guest);
       const recordAttendance = guest.getByRole('button', { name: 'Record Attendance' });
@@ -221,10 +234,11 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await expect(guest.getByRole('heading', { name: 'Attendance Recorded!' })).toBeVisible();
       const qrDialog = page.locator('#eventQrModal');
       await qrDialog.getByLabel('Attendance action').selectOption('check_out');
-      const link = qrDialog.getByRole('link');
+      const link = qrDialog.getByRole('link', { name: 'Open attendance page' });
       await expect(link).not.toHaveAttribute('href', url.href);
       await guest.goto(await link.getAttribute('href'));
-      await expect(guest.getByRole('heading', { name: 'Enter Your Details to Check Out' })).toBeVisible();
+      await startEventAttendance(guest, 'Sign out');
+      await expect(guest.getByRole('heading', { name: 'Student details' })).toBeVisible();
       await fillGuestDetails(guest);
       await guest.getByRole('button', { name: 'Record Check-out' }).click();
       await expect(guest.getByRole('heading', { name: 'Check-out Recorded!' })).toBeVisible();
@@ -264,13 +278,14 @@ test.describe('attendance backed by Supabase fixtures', () => {
     try {
       const student = await studentContext.newPage();
       await student.goto(url.href);
+      await startEventAttendance(student);
       await continueThroughTunnel(student, student.getByLabel('Username or email'));
       await expect(student.getByText('Sign in as a student to record attendance', { exact: false })).toBeVisible();
       await student.getByLabel('Username or email').fill(studentEmail);
       await student.getByLabel('Password', { exact: true }).fill(password);
       await student.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(student.getByLabel('Student ID')).toHaveValue(studentNumber);
-      await expect(student.getByRole('combobox', { name: 'Course' })).toHaveValue('BSIT');
+      await expect(student.getByRole('button', { name: /^Course: BSIT/ })).toBeVisible();
       await expect(student.getByRole('button', { name: 'Year level: 3rd Year' })).toBeVisible();
       await enterAttendanceSection(student, '2A');
       await student.getByRole('button', { name: 'Continue' }).click();
@@ -318,7 +333,6 @@ test.describe('attendance backed by Supabase fixtures', () => {
     try {
       const guest = await context.newPage();
       await guest.goto(checkInUrl.href);
-      await continueThroughTunnel(guest, guest.getByLabel('Student ID'));
       const key = process.env.ATTENDANCE_SESSION_SECRET;
       if (!process.env.PLAYWRIGHT_BASE_URL && key?.length >= 32) {
         const prefix = 'attendance-event:';
@@ -328,9 +342,10 @@ test.describe('attendance backed by Supabase fixtures', () => {
         oldUrl.searchParams.set('code', `${prefix}${oldPayload}.${signature}`);
         await guest.goto(oldUrl.href);
       }
+      await startEventAttendance(guest);
       await guest.getByLabel('Student ID').fill('Timed-' + randomUUID());
       await guest.getByLabel('Full name').fill('Timing Test Guest');
-      await guest.getByRole('combobox', { name: 'Course' }).selectOption('BSIT');
+      await selectAttendanceCourse(guest, 'BSIT');
       await selectAttendanceYear(guest, '2nd Year');
       await enterAttendanceSection(guest, '2A');
       await guest.getByRole('button', { name: 'Continue' }).click();
@@ -349,6 +364,7 @@ test.describe('attendance backed by Supabase fixtures', () => {
 
       await query("update attendance_app.events set end_time=timezone('Asia/Manila',now()) + interval '1 hour' where id=$1", [event.id]);
       await guest.goto(checkInUrl.href);
+      await startEventAttendance(guest);
       await expect(guest.getByLabel('Student ID')).toBeVisible();
     } finally {
       await context.close();

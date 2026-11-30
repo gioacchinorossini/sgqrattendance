@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AuthForm } from '@/components/auth';
 import { Notice } from '@/components/common';
+import { defaultAttendanceBackground } from '@/lib/attendance-background';
+import { readAttendanceBackgroundUrl } from '@/lib/data/attendance-background';
 import { eligible } from '@/lib/data/shared';
 import { eventAttendanceClosed, eventAttendanceClosedMessage, eventAttendanceNotOpenMessage } from '@/lib/data/events';
 import { findEventVenue } from '@/lib/data/event-venue';
@@ -22,28 +24,38 @@ export const metadata: Metadata = {
   referrer: 'strict-origin',
 };
 
-function ScanShell({
+async function ScanShell({
   event,
   checkingOut = false,
+  attendanceSteps = false,
+  showIntro = true,
   closedMessage,
   children,
 }: {
   event?: AttendanceEventHeading;
   checkingOut?: boolean;
+  attendanceSteps?: boolean;
+  showIntro?: boolean;
   closedMessage?: string;
   children?: ReactNode;
 }) {
-  return <div className="scan-shell" data-opening={event ? '' : undefined}>
-    {event && <div className="scan-intro" aria-hidden="true">
+  const backgroundUrl = await readAttendanceBackgroundUrl().catch(() => defaultAttendanceBackground);
+  const background = { '--scan-background-image': `url("${backgroundUrl}")` } as CSSProperties;
+  const intro = Boolean(event && showIntro);
+  const opening = event ? <EventOpening event={event} checkingOut={checkingOut} closedMessage={closedMessage} compact={attendanceSteps} />
+    : <div className="scan-header"><h1>Event attendance</h1></div>;
+  return <div className="scan-shell" style={background} data-opening={intro ? '' : undefined} data-attendance-steps={attendanceSteps ? '' : undefined}>
+    {intro && <div className="scan-intro" aria-hidden="true">
       <div className="scan-intro-heading">
         <EventLogo intro />
         <p className="scan-intro-title">CSAB-Student Government</p>
       </div>
       <div className="scan-footer scan-intro-footer"><FooterContents /></div>
     </div>}
+    {attendanceSteps && opening}
     <main className="scan-container">
-      {event ? <EventOpening event={event} checkingOut={checkingOut} closedMessage={closedMessage} /> : <div className="scan-header"><h1>Event attendance</h1></div>}
-      {children && <div className={event ? 'scan-body-reveal' : undefined}>{children}</div>}
+      {!attendanceSteps && opening}
+      {children && <div className={intro ? 'scan-body-reveal' : undefined}>{children}</div>}
     </main>
     <footer className="scan-footer-strip">
       <div className="scan-footer"><FooterContents /></div>
@@ -92,13 +104,13 @@ function Unavailable({ message }: { message: string }) {
 }
 
 export default async function EventAttendancePage({ searchParams }: {
-  searchParams: Promise<{ code?: string | string[]; eventId?: string | string[]; authError?: string; password?: string }>;
+  searchParams: Promise<{ code?: string | string[]; eventId?: string | string[]; start?: string; authError?: string; password?: string }>;
 }) {
-  const { code, eventId, authError, password } = await searchParams;
+  const { code, eventId, start, authError, password } = await searchParams;
   if (typeof code !== 'string') return <Unavailable message="Scan the event QR code to open this form." />;
   const scan = readEventCode(code);
   if (!scan) return <Unavailable message="This attendance QR code is invalid. Ask event staff for the event QR code." />;
-  if (password !== undefined) redirect(eventAttendancePath(code));
+  if (password !== undefined) redirect(eventAttendancePath(code, start === '1'));
   if (eventId !== undefined && eventId !== scan.eventId) return <Unavailable message="This QR code belongs to another event." />;
 
   const { rows: [event] } = await query<AttendanceEventHeading & {
@@ -121,7 +133,16 @@ export default async function EventAttendancePage({ searchParams }: {
   const user = account?.role === 'student' ? account : null;
   if (user && !eligible(event, user)) return <Unavailable message="This event is restricted to another audience." />;
 
-  if (!user && event.require_sign_in !== false) return <ScanShell key={code} event={event} checkingOut={checkingOut}>
+  if (start !== '1') return <ScanShell key={code} event={event} checkingOut={checkingOut}>
+    <form action="/event-attendance" method="get" className="scan-start-action">
+      <input type="hidden" name="code" value={code} />
+      <button type="submit" name="start" value="1" className="primary scan-pill-btn">
+        {checkingOut ? 'Sign out' : 'Sign in'}
+      </button>
+    </form>
+  </ScanShell>;
+
+  if (!user && event.require_sign_in !== false) return <ScanShell key={code} event={event} checkingOut={checkingOut} showIntro={false}>
     <AuthForm embedded eventCode={code} eventTitle={event.title} error={authErrorMessage(authError)} switchingAccount={Boolean(account)} />
   </ScanShell>;
 
@@ -133,7 +154,7 @@ export default async function EventAttendancePage({ searchParams }: {
     yearLevel: studentOption(user.yearLevel, years),
   } : undefined;
 
-  return <ScanShell key={code} event={event} checkingOut={checkingOut}>
+  return <ScanShell key={code} event={event} checkingOut={checkingOut} attendanceSteps showIntro={false}>
     <AttendanceForm
       key={code}
       code={code}

@@ -17,10 +17,11 @@ export function EventLogo({ intro = false }: { intro?: boolean }) {
   </div>;
 }
 
-export function EventOpening({ event, checkingOut, closedMessage }: {
+export function EventOpening({ event, checkingOut, closedMessage, compact = false }: {
   event: AttendanceEventHeading;
   checkingOut: boolean;
   closedMessage?: string;
+  compact?: boolean;
 }) {
   const start = campusDate(event.start_time);
   const end = campusDate(event.end_time);
@@ -29,6 +30,23 @@ export function EventOpening({ event, checkingOut, closedMessage }: {
   const startDate = dateText(event.start_time, false);
   const sameDay = Boolean(startIso && endIso && startDate === dateText(event.end_time, false));
   const actionLabel = checkingOut ? 'Event Check-out' : 'Event Check-in';
+  const timeRange = <>
+    <time dateTime={startIso}>{sameDay ? timeFormat.format(start) : dateText(event.start_time)}</time>
+    {' – '}
+    <time dateTime={endIso}>{sameDay ? timeFormat.format(end) : dateText(event.end_time)}</time>
+    {' '}<span className={styles.timeZone}>PHT</span>
+  </>;
+
+  if (compact) return <header className="scan-step-header">
+    <div className="scan-step-header-content">
+      <Image src="/sg-logo.png" alt="" width={38} height={38} unoptimized />
+      <div>
+        <h1>{event.title}</h1>
+        <p>{actionLabel}{event.location && ` · ${event.location}`}</p>
+        <p>{sameDay && `${startDate} · `}{timeRange}</p>
+      </div>
+    </div>
+  </header>;
 
   return (
     <header className={styles.opening}>
@@ -70,13 +88,7 @@ export function EventOpening({ event, checkingOut, closedMessage }: {
               </span>
               <div>
                 <span className={styles.metaLabel}>Time</span>
-                <strong className={styles.metaValue}>
-                  <time dateTime={startIso}>{sameDay ? timeFormat.format(start) : dateText(event.start_time)}</time>
-                  {' – '}
-                  <time dateTime={endIso}>{sameDay ? timeFormat.format(end) : dateText(event.end_time)}</time>
-                  {' '}
-                  <span className={styles.timeZone}>PHT</span>
-                </strong>
+                <strong className={styles.metaValue}>{timeRange}</strong>
               </div>
             </div>
 

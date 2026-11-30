@@ -62,7 +62,7 @@
   padding: 4px 12px;
   border: 1px solid #ffffff38;
   border-radius: 999px;
-  background: #792e4b;
+  background: var(--scan-plum);
   color: #fff;
   font-size: 0.78rem;
   font-weight: 700;
@@ -113,7 +113,7 @@
   padding: 10px 12px;
   border: 1px solid #ffffff21;
   border-radius: 16px;
-  background: #792e4b;
+  background: var(--scan-plum);
   min-width: 0;
 }
 
@@ -165,11 +165,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .logo {
+  :global(.scan-shell[data-opening]) .logo {
     animation: finish-logo-rise 300ms var(--scan-intro-reveal) ease-out both;
   }
 
-  .eventCard {
+  :global(.scan-shell[data-opening]) .eventCard {
     animation: reveal-event 360ms var(--scan-intro-reveal) cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
