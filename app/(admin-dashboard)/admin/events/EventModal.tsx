@@ -1,5 +1,6 @@
 import { startTransition, useActionState, useEffect, useState } from 'react';
 import type { EventRecord } from '@/lib/data/events';
+import { courseOptions, departments, normalizeCourse, normalizeDepartment, years } from '@/lib/student-options';
 import { adminEventStatus } from './event-filters';
 import { submitEvent, type EventSaveResult } from './actions';
 import { EventReferencePicker } from './EventReferencePicker';
@@ -113,49 +114,24 @@ function EventForm({ locations, organizers, event, onSaved }: EventFormProps) {
               <div className="cabecs-form-grid">
                 <label className="form-label">
                   Department
-                  <select className="form-select" name="target_department" defaultValue={event?.target_department ?? ''}>
-                    <option value={""}>{"All Departments"}</option>
-                    <option value={"BED"}>{"BED"}</option>
-                    <option value={"CASE"}>{"CASE"}</option>
-                    <option value={"CABECS"}>{"CABECS"}</option>
-                    <option value={"COE"}>{"COE"}</option>
-                    <option value={"CHAP"}>{"CHAP"}</option>
+                  <select className="form-select" name="target_department" defaultValue={normalizeDepartment(event?.target_department) ?? ''}>
+                    <option value="">All Departments</option>
+                    {[...new Set([...departments, normalizeDepartment(event?.target_department)].filter(Boolean))].map(value => <option key={value}>{value}</option>)}
                   </select>
                 </label>
                 <label className="form-label">
                   Year level
                   <select className="form-select" name="target_year_level" defaultValue={event?.target_year_level ?? ''}>
-                    <option value={""}>{"All Year Levels"}</option>
-                    <option value={"1st Year"}>{"1st Year"}</option>
-                    <option value={"2nd Year"}>{"2nd Year"}</option>
-                    <option value={"3rd Year"}>{"3rd Year"}</option>
-                    <option value={"4th Year"}>{"4th Year"}</option>
-                    <option value={"5th Year"}>{"5th Year"}</option>
-                    <option value={"Graduate"}>{"Graduate"}</option>
+                    <option value="">All Year Levels</option>
+                    {[...new Set([...years, event?.target_year_level].filter(Boolean))].map(value => <option key={value}>{value}</option>)}
                   </select>
                 </label>
                 <label className="form-label cabecs-form-wide">
                   Course
-                  <select className="form-select" name="target_course" defaultValue={event?.target_course ?? ''}>
-                    <option value={""}>{"All Courses"}</option>
-                    <option value={"BSA"}>{"BSA - Bachelor of Science in Accountancy"}</option>
-                    <option value={"BSAIS"}>{"BSAIS - Bachelor of Science in Accounting Information System"}</option>
-                    <option value={"BSBA-MM"}>{"BSBA-MM - Bachelor of Science in Business Administration – Marketing Management"}</option>
-                    <option value={"BSIT"}>{"BSIT - Bachelor of Science in Information Technology"}</option>
-                    <option value={"BSTMG"}>{"BSTMG - Bachelor of Science in Tourism Management"}</option>
-                    <option value={"BSHM"}>{"BSHM - Bachelor of Science in Hospitality Management"}</option>
-                    <option value={"BSPsych"}>{"BSPsych - Bachelor of Science in Psychology"}</option>
-                    <option value={"BEEd"}>{"BEEd - Bachelor of Elementary Education (General Education)"}</option>
-                    <option value={"BSEd"}>{"BSEd - Bachelor of Secondary Education (English, Math, Filipino)"}</option>
-                    <option value={"BCAEd"}>{"BCAEd - Bachelor of Culture and Arts Education"}</option>
-                    <option value={"BPEd"}>{"BPEd - Bachelor of Physical Education"}</option>
-                    <option value={"TCP"}>{"TCP - Teacher Certificate Program"}</option>
-                    <option value={"BSCE"}>{"BSCE - Bachelor of Science in Civil Engineering"}</option>
-                    <option value={"BSCHE"}>{"BSCHE - Bachelor of Science in Chemical Engineering"}</option>
-                    <option value={"BSME"}>{"BSME - Bachelor of Science in Mechanical Engineering"}</option>
-                    <option value={"BSN"}>{"BSN - Bachelor of Science in Nursing"}</option>
-                    <option value={"BSMT"}>{"BSMT - Bachelor of Science in Medical Technology"}</option>
-                    <option value={"BSP"}>{"BSP - Bachelor of Science in Pharmacy"}</option>
+                  <select className="form-select" name="target_course" defaultValue={normalizeCourse(event?.target_course) ?? event?.target_course ?? ''}>
+                    <option value="">All Courses</option>
+                    {courseOptions.map(option => <option key={option.value} value={option.value}>{option.text}</option>)}
+                    {event?.target_course && !normalizeCourse(event.target_course) && <option>{event.target_course}</option>}
                   </select>
                 </label>
               </div>

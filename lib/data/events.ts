@@ -3,6 +3,7 @@ import { choice, date, eligible, fail, found, id, now, text } from './shared';
 import { createEventCode } from '../session';
 import { eventAttendancePath } from '../event-attendance-link';
 import { requireEventVenue } from './event-venue';
+import { normalizeCourse, normalizeDepartment } from '../student-options';
 
 export type EventRecord = {
   id: string;
@@ -50,10 +51,12 @@ export async function saveEvent(body, user, editing) {
     fail(400, 'Choose a valid event sign-in setting.');
   }
   const optional = { nullable: true };
+  const department = text(body.target_department, 'target department', 100, optional);
+  const course = text(body.target_course, 'target course', 100, optional);
   const values = [
     text(body.title, 'title', 200, { required: true }), text(body.description, 'description', 20000, optional), start, end,
     text(body.location, 'location', 200, optional), text(body.organizer, 'organizer', 200, optional),
-    text(body.target_department, 'target department', 100, optional), text(body.target_course, 'target course', 100, optional),
+    normalizeDepartment(department) ?? department, normalizeCourse(course) ?? course,
     text(body.target_year_level, 'target year', 50, optional),
     body.attendance_mode === undefined && editing ? null :
       choice(body.attendance_mode ?? 'staff_scan', 'attendance mode', ['staff_scan', 'event_qr']),

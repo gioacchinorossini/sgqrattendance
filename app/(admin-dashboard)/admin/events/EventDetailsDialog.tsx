@@ -10,7 +10,7 @@ import { eventAttendees, removeEventAttendance } from './actions';
 import { EventAttendanceChart } from './EventAttendanceChart';
 
 const badges = { present: 'success', late: 'warning', absent: 'danger', left_early: 'info' };
-const departmentColors: Record<string, string> = { BED: '#e74a3b', CASE: '#1cc88a', CABECS: '#f6c23e', COE: '#ff8c00', CHAP: '#ff6ea8' };
+const departmentColors: Record<string, string> = { BED: '#e74a3b', CLASE: '#1cc88a', CABECS: '#f6c23e', COE: '#ff8c00', CHAP: '#ff6ea8' };
 
 export function EventDetailsDialog({ event, onClose }: { event: EventRecord; onClose: () => void }) {
   const [rows, setRows] = useState<AttendanceRecord[] | null>(null);

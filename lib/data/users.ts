@@ -67,7 +67,7 @@ function userFields(body, registering) {
   const email = text(body.email, 'email address', 150, required).toLowerCase();
   const student = text(registering ? body.studentId : body.student_id, 'student ID', 50, required);
   const submittedYear = text(registering ? body.yearLevel : body.year_level, 'year level', 50);
-  const submittedCourse = text(body.course, 'course', 100, required);
+  const submittedCourse = text(body.course, 'course', 100, { required: registering });
   const course = normalizeCourse(submittedCourse);
   const year = studentOption(submittedYear, years);
   const department = departmentForCourse(course) ?? normalizeDepartment(text(body.department, 'department', 100));

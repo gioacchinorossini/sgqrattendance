@@ -190,6 +190,7 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await guest.getByLabel('Full name').fill('Attendance Test Guest');
       await guest.getByRole('combobox', { name: 'Course' }).selectOption('BSIT');
       await guest.getByRole('combobox', { name: 'Year level' }).selectOption('2nd Year');
+      await expect(guest.getByText('Department: CABECS', { exact: true })).toBeVisible();
       await guest.getByLabel('Section').fill('2A');
       await guest.getByRole('button', { name: 'Continue' }).click();
     }
@@ -226,8 +227,9 @@ test.describe('attendance backed by Supabase fixtures', () => {
     const guestRecord = details.getByRole('row').filter({ hasText: 'Attendance Test Guest' });
     await expect(guestRecord.getByRole('cell', { name: 'BSIT', exact: true })).toBeVisible();
     await expect(guestRecord.getByRole('cell', { name: '2nd Year', exact: true })).toBeVisible();
+    await expect(guestRecord.getByRole('cell', { name: 'CABECS', exact: true })).toBeVisible();
     const diagrams = [
-      ['By Department', /Unknown: 1/], ['By Course', /BSIT: 1/], ['By Year Level', /2nd Year: 1/],
+      ['By Department', /CABECS: 1/], ['By Course', /BSIT: 1/], ['By Year Level', /2nd Year: 1/],
     ] as const;
     for (const [title, summary] of diagrams) {
       const chart = details.getByRole('img', { name: `${title} attendance chart` });
@@ -271,6 +273,8 @@ test.describe('attendance backed by Supabase fixtures', () => {
     const attendance = page.getByRole('row').filter({ hasText: 'Attendance Test Guest' }).filter({ hasText: fixture });
     await attendance.getByRole('button', { name: 'Edit attendance' }).click();
     const editAttendance = page.getByRole('dialog', { name: 'Edit attendance' });
+    await expect(editAttendance.getByRole('combobox', { name: 'Course' })).toHaveValue('BSIT');
+    await expect(editAttendance.getByRole('combobox', { name: 'Year level' })).toHaveValue('2nd Year');
     await editAttendance.getByLabel('Status').selectOption('left_early');
     await editAttendance.getByLabel('Notes').fill('Fixture attendance update');
     await editAttendance.getByRole('button', { name: 'Save changes' }).click();
@@ -338,15 +342,46 @@ test.describe('attendance backed by Supabase fixtures', () => {
     }
   });
 
+  test('classifies legacy courses and lets an admin restore a missing year', async ({ page }) => {
+    const { rows: [event] } = await query<{ id: string }>('select id from attendance_app.events where title=$1', [fixture]);
+    const guestNumber = 'Legacy-' + randomUUID();
+    const { rows: [record] } = await query<{ id: string }>(`insert into attendance_app.attendance
+      (event_id,guest_student_id,student_name,guest_course,check_in_time,status)
+      values ($1,$2,'Legacy Test Guest','BSTMG',timezone('Asia/Manila',now()),'present') returning id`, [event.id, guestNumber]);
+    const attendancePath = '/api/attendance/list_by_event?' + new URLSearchParams({ eventId: event.id });
+    try {
+      await login(page);
+      const original = await (await page.request.get(attendancePath)).json();
+      expect(original.attendances.find(row => row.id === record.id)).toMatchObject({ course: 'BSTM', department: 'CABECS', yearLevel: null });
+
+      await page.goto('/admin/attendance');
+      await page.getByRole('combobox', { name: 'Event', exact: true }).selectOption(event.id);
+      const row = page.getByRole('row').filter({ hasText: 'Legacy Test Guest' });
+      await row.getByRole('button', { name: 'Edit attendance' }).click();
+      const editor = page.getByRole('dialog', { name: 'Edit attendance' });
+      await expect(editor.getByRole('combobox', { name: 'Course' })).toHaveValue('BSTM');
+      await expect(editor.getByRole('combobox', { name: 'Year level' })).toHaveValue('');
+      await editor.getByRole('combobox', { name: 'Year level' }).selectOption('4th Year');
+      await editor.getByRole('button', { name: 'Save changes' }).click();
+      await expect(editor).toBeHidden();
+      const updated = await (await page.request.get(attendancePath)).json();
+      expect(updated.attendances.find(row => row.id === record.id)).toMatchObject({ course: 'BSTM', department: 'CABECS', yearLevel: '4th Year' });
+    } finally {
+      await query('delete from attendance_app.attendance where id=$1', [record.id]);
+    }
+  });
+
   test('manages student accounts, surveys, and event reports', async ({ page }) => {
     await login(page);
     await page.goto('/admin/students');
     const student = page.getByRole('row').filter({ hasText: studentNumber });
     await student.getByRole('button', { name: 'Edit user' }).click();
     const userEditor = page.getByRole('dialog', { name: 'Edit User' });
-    await userEditor.getByLabel('Department').selectOption('CABECS');
+    await expect(userEditor.getByLabel('Department')).toHaveValue('CABECS');
+    await userEditor.getByRole('combobox', { name: 'Course' }).selectOption('BSChem');
+    await expect(userEditor.getByLabel('Department')).toHaveValue('CLASE');
     await userEditor.getByRole('button', { name: 'Save changes' }).click();
-    await expect(student).toContainText('CABECS');
+    await expect(student).toContainText('CLASE');
     await student.getByRole('button', { name: 'View attendance history' }).click();
     const history = page.getByRole('dialog', { name: /Attendance History/ });
     await expect(history.getByRole('table')).toBeVisible();

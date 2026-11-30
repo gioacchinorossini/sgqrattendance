@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { genders, years } from '../lib/client';
 import { courseOptions, departmentForCourse } from '../lib/student-options';
 import { eventAttendancePath } from '../lib/event-attendance-link';
@@ -23,13 +23,18 @@ export function AuthForm({ register = false, eventCode, eventTitle, error }: {
   error?: string;
 }) {
   const [course, setCourse] = useState('');
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const courseInput = form.current?.elements.namedItem('course');
+    if (courseInput instanceof HTMLSelectElement) setCourse(courseInput.value);
+  }, []);
   return <main className="auth-shell">
     <section className="auth-content">
       <div className={'auth-form' + (register ? ' auth-form-wide' : '')}>
         <Brand />
         <h1>{register ? 'Create your account' : 'Sign in'}</h1>
         {eventTitle && <p>Sign in as a student to record attendance for <strong>{eventTitle}</strong>.</p>}
-        <form method="post" action="/api/auth/form" className="stack">
+        <form ref={form} method="post" action="/api/auth/form" className="stack">
           <input type="hidden" name="flow" value={register ? 'register' : 'login'} />
           {eventCode && <input type="hidden" name="eventCode" value={eventCode} />}
           <div className={register ? 'field-grid' : 'stack'}>
@@ -39,7 +44,7 @@ export function AuthForm({ register = false, eventCode, eventTitle, error }: {
             {register && <>
               <Field label="Student ID" name="studentId" placeholder="00-0000-000" pattern="[0-9]{2}-[0-9]{4}-[0-9]{3}" required />
               <Field label="Year level" name="yearLevel" options={years} optionalLabel="Select year" required />
-              <Field label="Course" name="course" options={courseOptions} optionalLabel="Select course" value={course}
+              <Field label="Course" name="course" options={courseOptions} optionalLabel="Select course"
                 onChange={event => setCourse(event.target.value)} required />
               <label className="field"><span>Department</span>
                 <input value={departmentForCourse(course) ?? ''} placeholder="Set by course" readOnly />

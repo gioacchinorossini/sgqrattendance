@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { AdminDialog } from '@/admin-ui/dialog';
-import { courses, dateText, departments, downloadCsv, genders, label, years } from '@/lib/client';
+import { dateText, departments, downloadCsv, genders, label, years } from '@/lib/client';
+import { courseOptions, departmentForCourse, normalizeCourse } from '@/lib/student-options';
 import type { AttendanceRecord } from '@/lib/data/attendance';
 import type { UserRow } from '@/lib/data/users';
 import { readUserAttendance, saveUser } from './actions';
@@ -13,7 +14,9 @@ function choices(list: string[], current: string | null | undefined) {
 
 export function UserModal({ user, onClose, onSave }: { user: UserRow | null; onClose: () => void; onSave: (user: UserRow) => void }) {
   const [error, setError] = useState('');
+  const [course, setCourse] = useState(normalizeCourse(user?.course) ?? user?.course ?? '');
   const [pending, startTransition] = useTransition();
+  const department = departmentForCourse(course);
 
   return <AdminDialog title={user ? 'Edit User' : 'Add User'} onClose={onClose} footer={<>
     <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
@@ -37,12 +40,15 @@ export function UserModal({ user, onClose, onSave }: { user: UserRow | null; onC
       <label className="form-label">Role<select className="form-select" name="role" defaultValue={user?.role ?? 'student'}>
         <option value="student">Student</option><option value="officer">Officer</option><option value="admin">Administrator</option>
       </select></label>
-      <label className="form-label">Course *<select name="course" className="form-select" required defaultValue={user?.course ?? ''}>
-        <option value="">Select course</option>{choices(courses, user?.course).map(value => <option key={value}>{value}</option>)}
+      <label className="form-label">Course *<select name="course" className="form-select" required value={course} onChange={event => setCourse(event.target.value)}>
+        <option value="">Select course</option>
+        {courseOptions.map(option => <option key={option.value} value={option.value}>{option.text}</option>)}
+        {course && !normalizeCourse(course) && <option value={course}>{course}</option>}
       </select></label>
-      <label className="form-label">Department<select name="department" className="form-select" defaultValue={user?.department ?? ''}>
+      {department ? <label className="form-label">Department<input className="form-control" name="department" readOnly value={department} /></label>
+        : <label className="form-label">Department<select name="department" className="form-select" defaultValue={user?.department ?? ''}>
         <option value="">Select department</option>{choices(departments, user?.department).map(value => <option key={value}>{value}</option>)}
-      </select></label>
+      </select></label>}
       <label className="form-label">Year level<select name="year_level" className="form-select" defaultValue={user?.year_level ?? ''}>
         <option value="">Select year level</option>{choices(years, user?.year_level).map(value => <option key={value}>{value}</option>)}
       </select></label>
