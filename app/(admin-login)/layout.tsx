@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { AdminDocument } from '@/admin-ui/document';
 
 export const metadata: Metadata = {
-  title: 'Administrator sign-in · CABECS Attendance',
+  title: 'Administrator sign-in · SG Attendance',
   icons: { icon: '/admin-assets/favicon.png' },
 };
 

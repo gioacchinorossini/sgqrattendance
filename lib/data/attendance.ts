@@ -2,7 +2,7 @@ import { query, transaction, type DbQuery } from '../db.mts';
 import { readEventCode } from '../session';
 import { choice, eligible, fail, found, id, now, text } from './shared';
 import { verifyEventRadius } from './event-venue';
-import { eventAttendanceClosed, eventAttendanceClosedMessage, type EventRecord } from './events';
+import { eventAttendanceClosed, eventAttendanceClosedMessage, eventAttendanceNotOpenMessage, type EventRecord } from './events';
 import { departmentForCourse, matchesCourse, normalizeCourse, normalizeDepartment, studentOption, years } from '../student-options';
 
 const attendanceCourse = "coalesce(nullif(trim(a.recorded_course),''),nullif(trim(a.guest_course),''),nullif(trim(u.course),''))";
@@ -178,7 +178,8 @@ async function recordAttendance(eventId, studentId, code, expectedAction?: 'chec
       `select *, ${eventAttendanceClosed} as attendance_closed from attendance_app.events where id=$1 and is_active for share`, [eventId]), 'Event not found.');
     const mode = expectedAction ? 'event_qr' : 'staff_scan';
     if (event.attendance_mode !== mode) fail(409, expectedAction ? 'This event uses staff scanning.' : 'Students scan the event QR for this event.');
-    if (expectedAction && event.attendance_closed) fail(409, eventAttendanceClosedMessage);
+    if (event.attendance_closed) fail(409, eventAttendanceClosedMessage);
+    if (!event.attendance_is_open) fail(409, eventAttendanceNotOpenMessage);
     const guest = details && studentId == null;
     if (guest && event.require_sign_in !== false) fail(401, 'This event requires student sign-in. Reload this page to sign in.');
     const student = guest ? await guestStudentForScan(run, details.studentId) : await studentForScan(run, studentId, true);
@@ -226,12 +227,12 @@ async function recordAttendance(eventId, studentId, code, expectedAction?: 'chec
     const { rows: [record] } = existing ? await run(
       'update attendance_app.attendance set check_out_time=' + now + ', updated_at=' + now + ', section=coalesce($4,section)' +
       ', recorded_course=coalesce(recorded_course,$5), recorded_year_level=coalesce(recorded_year_level,$6)' +
-      ", status=case when $2::boolean and " + now + " < $3::timestamp then 'left_early' else 'present' end where id=$1 returning id",
+      ", status=case when status='late' then status when $2::boolean and " + now + " < $3::timestamp then 'left_early' else 'present' end where id=$1 returning id",
       [existing.id, auto, event.end_time, details?.section ?? null, recordedCourse, recordedYear],
     ) : await run('insert into attendance_app.attendance (user_id,event_id,check_in_time,status,section,guest_student_id,student_name,guest_course,recorded_course,recorded_year_level) ' +
       'values ($1,$2,' + now + ",case when $3::boolean and " + now + " > $4::timestamp + $5::int * interval '1 minute' " +
       "then 'late' else 'present' end,$6,$7,$8,$9,$10,$11) on conflict do nothing returning id",
-      [participantId, eventId, auto, event.start_time, grace, details?.section ?? null,
+      [participantId, eventId, auto || Boolean(event.attendance_opened_at), event.attendance_opened_at ?? event.start_time, grace, details?.section ?? null,
         student ? null : guestId, student ? null : details?.name, student ? null : details?.course, recordedCourse, recordedYear],
     );
     if (!record) fail(409, 'An attendance record already exists for this student and event.');

@@ -98,7 +98,7 @@ async function handler(request: NextRequest, { params: routeParams }: { params: 
   try {
     if (auth && path === 'register') return json({ success: true, ...await register(body) }, 201);
     if (auth && (path === 'login' || path === 'admin_login')) {
-      return await signInSession(request, json({ success: true }), body, path === 'admin_login');
+      return await signInSession(request, json({ success: true }), body, path === 'admin_login' ? 'admin' : undefined);
     }
 
     if (!definition) return error('Endpoint not found.', 404);

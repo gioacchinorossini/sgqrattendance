@@ -1,10 +1,10 @@
-# QR Attendance for Next.js
+# SG Attendance for Next.js
 
 The Next.js web app uses Supabase Postgres for accounts, events, attendance, surveys, and settings. Server-side routes connect to a private `attendance_app` schema. Sign-in uses bcrypt password hashes and signed Next.js session cookies, so users imported from MySQL can keep their passwords. The original Flutter and PHP applications continue using MySQL.
 
 ## Set up Supabase
 
-1. Open your Supabase project's SQL Editor and run the migrations in order. Run [attendance](supabase/migrations/20261129000000_attendance.sql), [location GPS](supabase/migrations/20261129000001_location_gps.sql), [event attendance mode](supabase/migrations/20261129000002_event_attendance_mode.sql), [attendance section](supabase/migrations/20261129000003_attendance_section.sql), [event sign-in](supabase/migrations/20261129000004_event_sign_in.sql), [guest attendance](supabase/migrations/20261129000005_guest_attendance.sql), and [attendance academic details](supabase/migrations/20261130000006_attendance_academic_details.sql) once each.
+1. Open your Supabase project's SQL Editor and run the migrations in order. Run [attendance](supabase/migrations/20261129000000_attendance.sql), [location GPS](supabase/migrations/20261129000001_location_gps.sql), [event attendance mode](supabase/migrations/20261129000002_event_attendance_mode.sql), [attendance section](supabase/migrations/20261129000003_attendance_section.sql), [event sign-in](supabase/migrations/20261129000004_event_sign_in.sql), [guest attendance](supabase/migrations/20261129000005_guest_attendance.sql), [attendance academic details](supabase/migrations/20261130000006_attendance_academic_details.sql), and [event attendance opening](supabase/migrations/20261130000007_event_attendance_opening.sql).
 2. In Supabase, open **Connect**, choose **Session pooler**, and copy the PostgreSQL connection string. Replace the password placeholder and percent-encode reserved characters in the password. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
 3. In this folder, copy `.env.example` to `.env.local` and set `SUPABASE_DB_URL` to that connection string. Keep the URL server-side. The app verifies the database's TLS certificate. If your connection requires a custom CA, set `SUPABASE_DB_CA_FILE` to the path of the certificate provided by Supabase.
 4. Set `ATTENDANCE_SESSION_SECRET` to a stable random secret of at least 32 characters. Generate one locally with this command.
@@ -54,7 +54,9 @@ In **Events**, set **Attendance mode** when creating or editing an event. In **S
 
 Course determines the department in attendance reports. To fill a missing year in an older record, open **Attendance Records**, select **Edit**, and choose the confirmed year level. The event and dashboard graphs use the updated record.
 
-For LAN testing with GPS on Windows, run `npm.cmd run dev:https` and open the HTTPS address it prints on port 3443. The script uses OpenSSL to create a certificate for the computer's LAN IP and uses the HTTPS address for generated QR codes. You can specify the address with `npm.cmd run dev:https -- -Address 192.168.254.102`. The script prints the path to `CABECS-LAN-Root.cer`, the public certificate to trust on your test devices. The private keys live outside the project and XAMPP web directory.
+New events start with attendance closed. Use **Open** or **Close** in the event's **Actions** column to control student check-in and check-out. Staff can display the event QR while attendance is closed. Check-ins are marked **Late** once the grace period in **Settings** passes after the first opening. Reopening keeps the original opening time. Submissions stop at the scheduled end.
+
+For LAN testing with GPS on Windows, run `npm.cmd run dev:https` and open the HTTPS address it prints on port 3443. The script uses OpenSSL to create a certificate for the computer's LAN IP and uses the HTTPS address for generated QR codes. You can specify the address with `npm.cmd run dev:https -- -Address 192.168.254.102`. The script prints the path to `SG-Attendance-LAN-Root.cer`, the public certificate to trust on your test devices. The private keys live outside the project and XAMPP web directory.
 
 On a hosted deployment, set `ATTENDANCE_QR_ORIGIN` to your public HTTPS origin if you want a single QR address. When unset, QR links use the same origin as the admin page that generated them.
 

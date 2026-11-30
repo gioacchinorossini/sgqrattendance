@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { AuthForm, Brand } from '@/components/auth';
 import { Notice } from '@/components/common';
 import { eligible } from '@/lib/data/shared';
-import { eventAttendanceClosed, eventAttendanceClosedMessage } from '@/lib/data/events';
+import { eventAttendanceClosed, eventAttendanceClosedMessage, eventAttendanceNotOpenMessage } from '@/lib/data/events';
 import { query } from '@/lib/db.mts';
 import { getSession, readEventCode } from '@/lib/session';
 import { authErrorMessage } from '@/lib/auth-flow';
@@ -14,7 +14,7 @@ import { normalizeCourse, studentOption, years } from '@/lib/student-options';
 import { AttendanceForm } from './AttendanceForm';
 
 export const metadata: Metadata = {
-  title: 'Event attendance | CABECS Attendance',
+  title: 'Event attendance | SG Attendance',
   robots: { index: false, follow: false },
   referrer: 'strict-origin',
 };
@@ -71,15 +71,17 @@ export default async function EventAttendancePage({ searchParams }: {
   if (eventId !== undefined && eventId !== scan.eventId) return <Unavailable message="This QR code belongs to another event." />;
 
   const { rows: [event] } = await query(
-    `select title, location, target_department, target_course, target_year_level, require_sign_in, ${eventAttendanceClosed} as attendance_closed
+    `select title, location, target_department, target_course, target_year_level, require_sign_in, attendance_is_open, ${eventAttendanceClosed} as attendance_closed
      from attendance_app.events where id=$1 and is_active and attendance_mode='event_qr'`,
     [scan.eventId],
   );
   if (!event) return <Unavailable message="This event is unavailable for student QR scanning." />;
   if (event.attendance_closed) return <Unavailable message={eventAttendanceClosedMessage} />;
-  const user = await getSession();
-  if (!user && event.require_sign_in !== false) return <AuthForm eventCode={code} eventTitle={event.title} error={authErrorMessage(authError)} />;
-  if (user && user.role !== 'student') return <Unavailable message="Sign in with a student account to record attendance." />;
+  if (!event.attendance_is_open) return <Unavailable message={eventAttendanceNotOpenMessage} />;
+  const account = await getSession();
+  const user = account?.role === 'student' ? account : null;
+  if (!user && event.require_sign_in !== false) return <AuthForm eventCode={code} eventTitle={event.title}
+    error={authErrorMessage(authError)} switchingAccount={Boolean(account)} />;
   if (user && !eligible(event, user)) return <Unavailable message="This event is restricted to another audience." />;
 
   const checkingOut = scan.action === 'check_out';

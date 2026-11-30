@@ -1,0 +1,100 @@
+.page {
+  display: grid;
+  gap: 20px;
+  max-width: 390px;
+  margin-inline: auto;
+  padding: 24px 16px;
+  font-family: system-ui, sans-serif;
+  color: #171717;
+}
+
+.page h1,
+.page p {
+  margin: 0;
+}
+
+.header {
+  display: grid;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.header p,
+.back {
+  color: #4b5563;
+}
+
+.back {
+  justify-self: start;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.action {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.action select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #fff;
+  color: inherit;
+  font: 600 0.8125rem system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary {
+  border-color: #171717;
+  background: #171717;
+  color: #fff;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.controls p {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 0.8125rem;
+}
+
+@media print {
+  .header,
+  .controls {
+    display: none;
+  }
+
+  .page {
+    max-width: 460px;
+    padding: 0;
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+}

@@ -12,15 +12,16 @@ export function Brand() {
     <span className="brand-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4" />
     </svg></span>
-    CABECS Attendance
+    SG Attendance
   </span>;
 }
 
-export function AuthForm({ register = false, eventCode, eventTitle, error }: {
+export function AuthForm({ register = false, eventCode, eventTitle, error, switchingAccount = false }: {
   register?: boolean;
   eventCode?: string;
   eventTitle?: string;
   error?: string;
+  switchingAccount?: boolean;
 }) {
   const [course, setCourse] = useState('');
   const form = useRef<HTMLFormElement>(null);
@@ -34,6 +35,7 @@ export function AuthForm({ register = false, eventCode, eventTitle, error }: {
         <Brand />
         <h1>{register ? 'Create your account' : 'Sign in'}</h1>
         {eventTitle && <p>Sign in as a student to record attendance for <strong>{eventTitle}</strong>.</p>}
+        {switchingAccount && <p className="muted">Use a private window to keep your staff session open while signing in as a student.</p>}
         <form ref={form} method="post" action="/api/auth/form" className="stack">
           <input type="hidden" name="flow" value={register ? 'register' : 'login'} />
           {eventCode && <input type="hidden" name="eventCode" value={eventCode} />}

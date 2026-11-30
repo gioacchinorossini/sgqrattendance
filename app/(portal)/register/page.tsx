@@ -8,6 +8,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   const { eventCode, authError, password } = await searchParams;
   const validCode = readEventCode(eventCode) ? eventCode : undefined;
   if (password !== undefined) redirect('/register' + (validCode ? '?' + new URLSearchParams({ eventCode: validCode }) : ''));
-  if (await getSession()) redirect(validCode ? eventAttendancePath(validCode) : '/dashboard');
-  return <AuthForm register eventCode={validCode} error={authErrorMessage(authError)} />;
+  const user = await getSession();
+  if (user && (!validCode || user.role === 'student')) redirect(validCode ? eventAttendancePath(validCode) : '/dashboard');
+  return <AuthForm register eventCode={validCode} error={authErrorMessage(authError)} switchingAccount={Boolean(user)} />;
 }

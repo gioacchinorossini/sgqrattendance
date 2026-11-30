@@ -8,7 +8,7 @@ import { adminEventStatus, defaultEventFilters, filteredEvents, sortOptions, typ
 import { EventModal } from './EventModal';
 import { EventQrDialog } from './EventQrDialog';
 import { EventDetailsDialog } from './EventDetailsDialog';
-import { removeEvent } from './actions';
+import { changeAttendanceAvailability, removeEvent } from './actions';
 
 const statusLabels = { upcoming: 'Upcoming', ongoing: 'Ongoing', completed: 'Completed', inactive: 'Inactive' };
 const statusBadges = { upcoming: 'info', ongoing: 'success', completed: 'secondary', inactive: 'secondary' };
@@ -61,6 +61,7 @@ export function Events({ initialEvents, initialTime, initialLocations, initialOr
   const [overlay, setOverlay] = useState<{ kind: 'qr' | 'details'; event: EventRecord } | null>(null);
   const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null);
   const [deleting, startDelete] = useTransition();
+  const [changingAttendance, startAttendanceChange] = useTransition();
   const requestedEdit = useRef<string>(undefined);
 
   useEffect(() => {
@@ -95,6 +96,22 @@ export function Events({ initialEvents, initialTime, initialLocations, initialOr
     if (modal) void import('bootstrap').then(({ Modal }) => Modal.getInstance(modal)?.hide());
     setNotice({ message: 'Event saved.' });
   }, []);
+
+  function toggleAttendance(event: EventRecord) {
+    startAttendanceChange(async () => {
+      try {
+        const { event: updated, error } = await changeAttendanceAvailability(event.id, !event.attendance_is_open);
+        if (!updated) {
+          setNotice({ message: error, error: true });
+          return;
+        }
+        setEvents(rows => rows.map(row => row.id === updated.id ? updated : row));
+        setNotice({ message: updated.attendance_is_open ? 'Attendance opened.' : 'Attendance closed.' });
+      } catch {
+        setNotice({ message: 'Unable to update attendance availability. Try again.', error: true });
+      }
+    });
+  }
 
   function deleteRow(event: EventRecord) {
     if (!window.confirm(`Delete ${event.title}?`)) return;
@@ -170,6 +187,7 @@ export function Events({ initialEvents, initialTime, initialLocations, initialOr
           {shown.map(event => {
             const status = adminEventStatus(event, now);
             const qr = event.attendance_mode === 'event_qr';
+            const canChangeAttendance = status === 'upcoming' || status === 'ongoing';
             return <tr key={event.id}>
               <td>
                 <div>{event.title}</div>
@@ -182,11 +200,19 @@ export function Events({ initialEvents, initialTime, initialLocations, initialOr
               </td>
               <td><div>{dateText(event.start_time)}</div><small className="text-muted">to {dateText(event.end_time)}</small></td>
               <td>{event.location || 'N/A'}</td>
-              <td><span className={'badge badge-' + statusBadges[status]}>{statusLabels[status]}</span></td>
+              <td>
+                <span className={'badge badge-' + statusBadges[status]}>{statusLabels[status]}</span>
+                <small className="d-block text-muted">Attendance {canChangeAttendance && event.attendance_is_open ? 'open' : 'closed'}</small>
+              </td>
               <td className="event-actions-column event-actions-cell">
                 <div className="event-actions" role="group" aria-label="Event actions">
-                  {qr && event.is_active && <EventButton label="QR" title="Show event QR" icon="fa-qrcode" variant="event-action-qr"
-                    onClick={() => setOverlay({ kind: 'qr', event })} disabled={!ready} />}
+                  <EventButton label="View QR" title="View QR" icon="fa-qrcode" variant="event-action-qr"
+                    onClick={() => setOverlay({ kind: 'qr', event })} />
+                  {canChangeAttendance && <EventButton
+                    label={event.attendance_is_open ? 'Close' : 'Open'}
+                    title={event.attendance_is_open ? 'Close attendance' : 'Open attendance'}
+                    icon={event.attendance_is_open ? 'fa-lock' : 'fa-unlock'}
+                    onClick={() => toggleAttendance(event)} disabled={!ready || changingAttendance} />}
                   <EventButton label="Details" title="View event details" icon="fa-eye" onClick={() => setOverlay({ kind: 'details', event })} disabled={!ready} />
                   <EventButton label="Edit" title="Edit event" icon="fa-pen" modal onClick={() => openEditor(event)} disabled={!ready} />
                   <EventButton label="Delete" title="Delete event" icon="fa-trash" variant="event-action-delete" onClick={() => deleteRow(event)} disabled={!ready || deleting} />
@@ -199,7 +225,7 @@ export function Events({ initialEvents, initialTime, initialLocations, initialOr
       </table>
     </div>
     <EventModal locations={locationOptions} organizers={organizerOptions} event={editor.event} version={editor.version} onSaved={onSaved} />
-    {overlay?.kind === 'qr' && <EventQrDialog event={overlay.event} onClose={() => setOverlay(null)} />}
+    {overlay?.kind === 'qr' && <EventQrDialog event={overlay.event} now={now} onClose={() => setOverlay(null)} />}
     {overlay?.kind === 'details' && <EventDetailsDialog event={overlay.event} onClose={() => setOverlay(null)} />}
     <ControllerRuntime load={load} />
   </div>;

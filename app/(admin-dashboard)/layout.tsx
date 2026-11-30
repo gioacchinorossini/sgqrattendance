@@ -5,7 +5,7 @@ import { AdminFrame } from '@/admin-ui/frame';
 import { requireAdmin } from '@/admin-ui/access';
 
 export const metadata: Metadata = {
-  title: 'CABECS Attendance',
+  title: 'SG Attendance',
   icons: { icon: '/admin-assets/favicon.png' },
 };
 

@@ -4,7 +4,7 @@ import '@fontsource-variable/inter';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'CABECS Attendance',
+  title: 'SG Attendance',
   description: 'Events, QR check-in and attendance records',
 };
 

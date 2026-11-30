@@ -38,7 +38,7 @@ export function AdminFrame({ username, children }: { username: string; children:
               <path d={"m9 14 2 2 4-4"} />
             </svg>
           </span>
-          <span>{"CABECS Attendance"}</span>
+          <span>{"SG Attendance"}</span>
         </div>
       </div>
       <div className={"cabecs-header-end"}>

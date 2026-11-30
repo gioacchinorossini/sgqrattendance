@@ -169,7 +169,7 @@ dialog::backdrop { background: #17223377; }
   .event-meta { align-items: flex-start; }
 }
 
-/* CABECS Attendance System student scan UI */
+/* SG Attendance student scan UI */
 .scan-shell { min-height: 100svh; display: flex; flex-direction: column; background: var(--surface); }
 .scan-topbar {
   height: 64px; display: flex; align-items: center; justify-content: space-between;

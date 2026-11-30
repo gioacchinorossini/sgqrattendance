@@ -24,7 +24,8 @@ function coordinate(value: FormDataEntryValue | null) {
 
 export async function submitEventAttendance(_previous: SubmissionResult, form: FormData): Promise<SubmissionResult> {
   try {
-    const user = await getSession();
+    const account = await getSession();
+    const user = account?.role === 'student' ? account : null;
     const { action, attendance } = await scanEventCode({
       code: form.get('code'),
       eventId: form.get('eventId'),

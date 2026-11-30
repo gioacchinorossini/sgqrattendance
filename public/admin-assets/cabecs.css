@@ -467,6 +467,7 @@
 
 @media (max-width: 1100px) {
     :is(#eventsTable, #eventsAnalyticsTable) .event-action-label { display: none; }
+    #eventsTable .event-action-qr .event-action-label { display: inline; }
 }
 
 @media (max-width: 760px) {
@@ -475,6 +476,7 @@
     :is(#eventsTable, #eventsAnalyticsTable) .event-actions-cell { background: #fff; box-shadow: -1px 0 var(--cabecs-border); }
     :is(#eventsTable, #eventsAnalyticsTable) .event-actions { grid-auto-flow: row; grid-template-columns: repeat(2, 44px); }
     .cabecs-admin :is(#eventsTable, #eventsAnalyticsTable) .event-action { width: 44px; min-height: 44px; padding: 0; }
+    .cabecs-admin #eventsTable .event-action-qr { grid-column: 1 / -1; width: 100%; }
 }
 .cabecs-admin .form-control, .cabecs-admin .form-select, .cabecs-login .form-control, .cabecs-login .input-group-text {
     min-width: 0;
@@ -648,7 +650,7 @@
 .cabecs-form-stack .form-text:empty { display: none; }
 .cabecs-survey-options { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
 .cabecs-survey-options > .btn { justify-self: start; min-height: 42px; }
-.cabecs-admin #eventQrModal canvas:not([hidden]) { display: block; max-width: 100%; height: auto; margin: 6px auto 10px; border: 1px solid var(--cabecs-border); border-radius: 16px; }
+.cabecs-admin #eventQrModal { width: min(880px, calc(100% - 2 * var(--cabecs-modal-inset))); }
 
 @media (max-width: 540px) {
     .cabecs-form-grid { grid-template-columns: minmax(0, 1fr); }

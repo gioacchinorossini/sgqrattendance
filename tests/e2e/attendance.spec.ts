@@ -52,8 +52,8 @@ test.describe('attendance backed by Supabase fixtures', () => {
       [studentEmail, studentName, await bcrypt.hash(password, 4), studentNumber, 'BSIT', 'student', '3rd Year']);
     await query('insert into attendance_app.locations (name,latitude,longitude,radius_meters) values ($1,$2,$3,100)',
       [fixture, center.latitude, center.longitude]);
-    await query("insert into attendance_app.events (title,location,start_time,end_time,attendance_mode,require_sign_in) " +
-      "values ($1,$1,timezone('Asia/Manila',now()) - interval '1 hour',timezone('Asia/Manila',now()) + interval '1 hour','event_qr',false)", [fixture]);
+    await query("insert into attendance_app.events (title,location,start_time,end_time,attendance_mode,require_sign_in,attendance_is_open) " +
+      "values ($1,$1,timezone('Asia/Manila',now()) - interval '1 hour',timezone('Asia/Manila',now()) + interval '1 hour','event_qr',false,true)", [fixture]);
   });
 
   test.afterAll(async () => {
@@ -167,7 +167,7 @@ test.describe('attendance backed by Supabase fixtures', () => {
     await expect(page.locator('#eventsTableBody tr')).toHaveCount(1);
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(page.locator('#eventsLocationFilter')).toHaveValue('');
-    await event.getByRole('button', { name: 'Show event QR' }).click();
+    await event.getByRole('button', { name: 'View QR' }).click();
     const canvas = page.locator('#eventQrModal canvas');
     await expect(canvas).toBeVisible();
     const pixels = await canvas.evaluate((element: HTMLCanvasElement) => {
@@ -285,10 +285,10 @@ test.describe('attendance backed by Supabase fixtures', () => {
     await expect(page.getByRole('checkbox', { name: 'Enable Auto Status Detection' })).toBeVisible();
   });
 
-  test('keeps event QR links usable until the scheduled end and rejects late submissions', async ({ browser, page, baseURL }) => {
+  test('keeps the event QR available to staff and closes submissions at the scheduled end', async ({ browser, page, baseURL }) => {
     const { rows: [event] } = await query<{ id: string }>(`insert into attendance_app.events
-      (title,location,start_time,end_time,attendance_mode,require_sign_in) values ($1,$2,
-      timezone('Asia/Manila',now()) - interval '2 hours', timezone('Asia/Manila',now()) + interval '1 hour','event_qr',false) returning id`,
+      (title,location,start_time,end_time,attendance_mode,require_sign_in,attendance_is_open) values ($1,$2,
+      timezone('Asia/Manila',now()) - interval '2 hours', timezone('Asia/Manila',now()) + interval '1 hour','event_qr',false,true) returning id`,
       [timedEvent, fixture]);
     await login(page);
     const qrPath = (action: string) => '/api/events/qr?' + new URLSearchParams({ eventId: event.id, action });
@@ -331,7 +331,9 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await expect(guest.getByRole('alert').filter({ hasText: closedMessage })).toBeVisible();
       await guest.goto(new URL(checkOut.url, baseURL).href);
       await expect(guest.getByText(closedMessage)).toBeVisible();
-      expect((await page.request.get(qrPath('check_in'))).status()).toBe(409);
+      const endedQr = await page.request.get(qrPath('check_in'));
+      expect(endedQr.ok()).toBe(true);
+      expect((await endedQr.json()).code).toBe(checkIn.code);
 
       await query("update attendance_app.events set end_time=timezone('Asia/Manila',now()) + interval '1 hour' where id=$1", [event.id]);
       await guest.goto(checkInUrl.href);

@@ -1,4 +1,4 @@
-import { query } from '../db.mts';
+import { query, transaction } from '../db.mts';
 import { choice, date, eligible, fail, found, id, now, text } from './shared';
 import { createEventCode } from '../session';
 import { eventAttendancePath } from '../event-attendance-link';
@@ -21,10 +21,13 @@ export type EventRecord = {
   attendance_mode: 'staff_scan' | 'event_qr';
   require_sign_in: boolean;
   is_active: boolean;
+  attendance_is_open: boolean;
+  attendance_opened_at: string | null;
 };
 
 export const eventAttendanceClosed = `end_time <= ${now}`;
 export const eventAttendanceClosedMessage = 'Attendance is closed because this event has ended.';
+export const eventAttendanceNotOpenMessage = 'Attendance is currently closed. Check with event staff and reload this page.';
 
 type EventAnalyticsRow = EventRecord & {
   status: 'active' | 'upcoming' | 'completed' | 'inactive'; total_attendees: number;
@@ -76,11 +79,13 @@ export async function saveEvent(body, user, editing) {
 
 export async function issueEventCode(params, user) {
   const event = await requireVisibleEvent(id(params.get('eventId'), 'event ID'), user);
-  if (!event.is_active || event.attendance_mode !== 'event_qr') fail(409, 'Enable student scanning for this event first.');
-  if (event.attendance_closed) fail(409, eventAttendanceClosedMessage);
+  if (event.attendance_mode !== 'event_qr') fail(409, 'Enable student scanning for this event first.');
   const action = choice(params.get('action'), 'attendance action', ['check_in', 'check_out']) as 'check_in' | 'check_out';
-  await requireEventVenue(event.location);
-  const code = createEventCode(event.id, action);
+  return createEventQrLink(event.id, action);
+}
+
+export function createEventQrLink(eventId: string, action: 'check_in' | 'check_out') {
+  const code = createEventCode(eventId, action);
   if (!code) fail(503, 'Attendance QR signing is unavailable.');
   const path = eventAttendancePath(code);
   const configuredOrigin = process.env.ATTENDANCE_QR_ORIGIN?.trim();
@@ -97,6 +102,24 @@ export async function issueEventCode(params, user) {
     fail(503, 'The event QR address must be an HTTP or HTTPS origin.');
   }
   return { code, url: new URL(path, base.origin).href };
+}
+
+export async function setAttendanceOpen(eventId: string, open: boolean) {
+  const eventKey = id(eventId, 'event ID');
+  if (typeof open !== 'boolean') fail(400, 'Choose whether attendance should be open or closed.');
+  return transaction(async run => {
+    const event = found(await run<EventRecord & { attendance_closed: boolean }>(
+      `select *, ${eventAttendanceClosed} as attendance_closed from attendance_app.events where id=$1 for update`, [eventKey]), 'Event not found.');
+    if (open) {
+      if (!event.is_active) fail(409, 'Enable the event before opening attendance.');
+      if (event.attendance_closed) fail(409, eventAttendanceClosedMessage);
+      if (event.attendance_mode === 'event_qr') await requireEventVenue(event.location, run, true);
+    }
+    const result = await run<EventRecord>(`update attendance_app.events set attendance_is_open=$2,
+      attendance_opened_at=case when $2 then coalesce(attendance_opened_at, ${now}) else attendance_opened_at end,
+      updated_at=${now} where id=$1 returning *`, [eventKey, open]);
+    return { event: found(result, 'Event not found.') };
+  });
 }
 
 export async function deleteEvent(body) {

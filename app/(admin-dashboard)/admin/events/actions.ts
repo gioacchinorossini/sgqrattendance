@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAdmin } from '@/admin-ui/access';
-import { deleteEvent, saveEvent, type EventRecord } from '@/lib/data/events';
+import { deleteEvent, saveEvent, setAttendanceOpen, type EventRecord } from '@/lib/data/events';
 import { deleteAttendance, listAttendance } from '@/lib/data/attendance';
 import { ApiError } from '@/lib/data/shared';
 
@@ -24,6 +24,15 @@ export async function submitEvent(eventId: string | null, _previous: EventSaveRe
     return { event };
   } catch (error) {
     return { error: actionError(error, 'Unable to save the event. Try again.') };
+  }
+}
+
+export async function changeAttendanceAvailability(eventId: string, open: boolean): Promise<NonNullable<EventSaveResult>> {
+  await requireAdmin();
+  try {
+    return await setAttendanceOpen(eventId, open);
+  } catch (error) {
+    return { error: actionError(error, 'Unable to update attendance availability. Try again.') };
   }
 }
 

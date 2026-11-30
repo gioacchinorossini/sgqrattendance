@@ -35,11 +35,12 @@ export async function POST(request: NextRequest) {
       if (form.password !== form.confirmPassword) return activityFailed('password_mismatch');
       await register(form);
     }
-    return await signInSession(request, redirect(admin ? '/admin' : eventPath || '/dashboard'), form, admin);
+    return await signInSession(request, redirect(admin ? '/admin' : eventPath || '/dashboard'), form,
+      admin ? 'admin' : eventPath ? 'student' : undefined);
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 401) return activityFailed('credentials');
-      if (error.status === 403) return activityFailed('administrator');
+      if (error.status === 403) return activityFailed(admin ? 'administrator' : 'student');
       if (error.status === 400) return activityFailed(registering ? 'registration_invalid' : 'invalid');
     }
     if ((error as { code?: string } | null)?.code === '23505' && registering) return activityFailed('account_exists');

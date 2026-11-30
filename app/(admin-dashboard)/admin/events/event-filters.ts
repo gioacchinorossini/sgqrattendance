@@ -20,7 +20,7 @@ export const defaultEventFilters: EventFilterValues = { status: '', location: ''
 export function adminEventStatus(event: EventRecord, now: number) {
   if (!event.is_active) return 'inactive';
   if (now < timestamp(event.start_time)) return 'upcoming';
-  if (now > timestamp(event.end_time)) return 'completed';
+  if (now >= timestamp(event.end_time)) return 'completed';
   return 'ongoing';
 }
 

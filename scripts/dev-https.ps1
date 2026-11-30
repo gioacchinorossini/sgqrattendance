@@ -31,11 +31,11 @@ function Invoke-OpenSsl {
 }
 
 # Keep private keys outside the XAMPP document root and source tree.
-$directory = Join-Path $env:LOCALAPPDATA 'CABECS-Attendance\https'
+$directory = Join-Path $env:LOCALAPPDATA 'SG-Attendance\https'
 New-Item -ItemType Directory -Path $directory -Force | Out-Null
 $rootKey = Join-Path $directory 'root-key.pem'
 $rootPem = Join-Path $directory 'root.pem'
-$publicCertificate = Join-Path $directory 'CABECS-LAN-Root.cer'
+$publicCertificate = Join-Path $directory 'SG-Attendance-LAN-Root.cer'
 $serverKey = Join-Path $directory "server-$Address-key.pem"
 $serverCert = Join-Path $directory "server-$Address.pem"
 $requestConfig = Join-Path $directory 'openssl-req.cnf'
@@ -47,7 +47,7 @@ distinguished_name=req_dn
 
 if (-not (Test-Path -LiteralPath $rootPem) -and -not (Test-Path -LiteralPath $rootKey)) {
     Invoke-OpenSsl req -config $requestConfig -x509 -newkey 'rsa:2048' -nodes -sha256 -days 1825 `
-        -subj '/CN=CABECS Attendance LAN Development Root' `
+        -subj '/CN=SG Attendance LAN Development Root' `
         -keyout $rootKey -out $rootPem `
         -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' `
         -addext 'keyUsage=critical,keyCertSign,cRLSign'
@@ -66,7 +66,7 @@ keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
 subjectAltName=IP:$Address,IP:127.0.0.1,DNS:localhost
 "@ | Set-Content -LiteralPath $extensions -Encoding Ascii
-    Invoke-OpenSsl req -config $requestConfig -new -newkey 'rsa:2048' -nodes -sha256 -subj '/CN=CABECS Attendance LAN' `
+    Invoke-OpenSsl req -config $requestConfig -new -newkey 'rsa:2048' -nodes -sha256 -subj '/CN=SG Attendance LAN' `
         -keyout $serverKey -out $request
     Invoke-OpenSsl x509 -req -in $request -CA $rootPem -CAkey $rootKey -CAcreateserial `
         -sha256 -days 365 -extfile $extensions -out $serverCert
