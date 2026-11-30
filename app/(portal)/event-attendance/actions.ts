@@ -11,6 +11,7 @@ export type SubmissionResult = {
     studentId: string;
     studentName: string;
     course: string;
+    yearLevel: string;
     section: string;
     status: string;
     action: 'check_in' | 'check_out';
@@ -30,6 +31,7 @@ export async function submitEventAttendance(_previous: SubmissionResult, form: F
       studentId: form.get('studentId'),
       name: form.get('name'),
       course: form.get('course'),
+      yearLevel: form.get('yearLevel'),
       section: form.get('section'),
       latitude: coordinate(form.get('latitude')),
       longitude: coordinate(form.get('longitude')),
@@ -41,6 +43,7 @@ export async function submitEventAttendance(_previous: SubmissionResult, form: F
         studentId: String(attendance.studentNumber ?? form.get('studentId') ?? ''),
         studentName: String(attendance.studentName ?? form.get('name') ?? ''),
         course: String(attendance.course ?? form.get('course') ?? ''),
+        yearLevel: String(attendance.yearLevel ?? form.get('yearLevel') ?? ''),
         section: String(attendance.section ?? form.get('section') ?? ''),
         status: String(attendance.status ?? 'present'),
         action: action === 'check_out' ? 'check_out' : 'check_in',

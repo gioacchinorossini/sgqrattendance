@@ -10,6 +10,7 @@ import { query } from '@/lib/db.mts';
 import { getSession, readEventCode } from '@/lib/session';
 import { authErrorMessage } from '@/lib/auth-flow';
 import { eventAttendancePath } from '@/lib/event-attendance-link';
+import { courses, studentOption, years } from '@/lib/student-options';
 import { AttendanceForm } from './AttendanceForm';
 
 export const metadata: Metadata = {
@@ -85,7 +86,8 @@ export default async function EventAttendancePage({ searchParams }: {
   const defaultValues = user ? {
     studentId: user.studentId ?? '',
     name: user.name ?? '',
-    course: user.course ?? '',
+    course: studentOption(user.course, courses),
+    yearLevel: studentOption(user.yearLevel, years),
   } : undefined;
 
   return <ScanShell

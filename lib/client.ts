@@ -17,9 +17,7 @@ export async function api<T = any>(path: string, body?: unknown, query?: ApiQuer
 }
 
 export const departments = ['BED', 'CASE', 'CABECS', 'COE', 'CHAP'];
-export const courses = ['BSA', 'BSAIS', 'BSBA-MM', 'BSIT', 'BSTMG', 'BSHM', 'BSPsych',
-  'BEEd', 'BSEd', 'BCAEd', 'BPEd', 'TCP', 'BSCE', 'BSCHE', 'BSME', 'BSN', 'BSMT', 'BSP'];
-export const years = ['1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year', 'Graduate'];
+export { courses, years } from './student-options';
 export const genders = ['male', 'female', 'other', 'prefer_not_to_say'];
 export const statuses = ['present', 'late', 'absent', 'left_early'];
 

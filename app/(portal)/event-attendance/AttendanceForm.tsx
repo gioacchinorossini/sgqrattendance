@@ -3,18 +3,20 @@
 import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useState, type FormEvent } from 'react';
 import { Field, Notice } from '@/components/common';
+import { courses, years } from '@/lib/student-options';
 import { submitEventAttendance } from './actions';
 
 const fields = [
   { name: 'studentId', label: 'Student ID Number', maxLength: 50, placeholder: '00-0000-000' },
   { name: 'name', label: 'Full Name', maxLength: 100, placeholder: 'Juan Dela Cruz', autoComplete: 'name' },
-  { name: 'course', label: 'Course', maxLength: 100, placeholder: 'e.g. BSIT' },
+  { name: 'course', label: 'Course', options: courses, optionalLabel: 'Select course' },
+  { name: 'yearLevel', label: 'Year level', options: years, optionalLabel: 'Select year level' },
   { name: 'section', label: 'Section', maxLength: 50, placeholder: 'e.g. 2A' },
 ] as const;
 
 type FieldName = (typeof fields)[number]['name'];
 
-type DefaultValues = Partial<Record<'studentId' | 'name' | 'course', string>>;
+type DefaultValues = Partial<Record<Exclude<FieldName, 'section'>, string>>;
 
 function initialsOf(name: string, fallback: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -54,6 +56,7 @@ export function AttendanceForm({
     studentId: defaultValues?.studentId ?? '',
     name: defaultValues?.name ?? '',
     course: defaultValues?.course ?? '',
+    yearLevel: defaultValues?.yearLevel ?? '',
     section: '',
   });
   const [locating, setLocating] = useState(false);
@@ -101,7 +104,7 @@ export function AttendanceForm({
     event.preventDefault();
     const missing = fields.find(field => !values[field.name].trim());
     if (missing) {
-      setStepError(`Please enter your ${missing.label.toLowerCase()}.`);
+      setStepError(`Please ${'options' in missing ? 'select' : 'enter'} your ${missing.label.toLowerCase()}.`);
       return;
     }
     setStepError('');
@@ -120,6 +123,7 @@ export function AttendanceForm({
     form.set('studentId', values.studentId.trim());
     form.set('name', values.name.trim());
     form.set('course', values.course.trim());
+    form.set('yearLevel', values.yearLevel);
     form.set('section', values.section.trim());
     form.set('latitude', String(coords.latitude));
     form.set('longitude', String(coords.longitude));
@@ -184,6 +188,7 @@ export function AttendanceForm({
               {renderField(fields[2])}
               {renderField(fields[3])}
             </div>
+            {renderField(fields[4])}
             <Notice error>{stepError}</Notice>
             <div className="scan-actions">
               <button className="primary scan-pill-btn" type="submit" disabled={!interactive}>
@@ -214,6 +219,10 @@ export function AttendanceForm({
                 <strong>
                   {values.course.trim()} {values.section.trim()}
                 </strong>
+              </div>
+              <div>
+                <span>Year level:</span>
+                <strong>{values.yearLevel}</strong>
               </div>
               <div>
                 <span>Event:</span>
@@ -322,6 +331,10 @@ export function AttendanceForm({
                 <strong>
                   {result.record?.course || values.course} {result.record?.section || values.section}
                 </strong>
+              </div>
+              <div>
+                <span>Year level:</span>
+                <strong>{result.record?.yearLevel || values.yearLevel}</strong>
               </div>
               <div>
                 <span>Status:</span>
