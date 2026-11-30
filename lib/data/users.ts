@@ -10,7 +10,7 @@ const fallbackHash = '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lh
 
 export type Role = 'student' | 'officer' | 'admin';
 
-type UserRow = {
+export type UserRow = {
   id: string;
   name: string;
   email: string;
@@ -87,14 +87,14 @@ export async function register(body, byAdmin = false) {
 }
 
 export async function listUsers() {
-  const { rows } = await query('select ' + columns + ' from attendance_app.users order by name, id');
+  const { rows } = await query<UserRow>('select ' + columns + ' from attendance_app.users order by name, id');
   return { users: rows };
 }
 
 export async function updateUser(body) {
   const values = userFields(body, false);
   const role = choice(body.role, 'role', roles);
-  const user = found(await query(
+  const user = found(await query<UserRow>(
     'update attendance_app.users set name=$1,email=$2,student_id=$3,year_level=$4,department=$5,course=$6,' +
     'gender=$7,birthdate=$8,role=$9,updated_at=' + now + ' where id=$10 returning ' + columns,
     [...values, role, id(body.id, 'user ID')],

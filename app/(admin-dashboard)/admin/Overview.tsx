@@ -1,6 +1,23 @@
-import type { dashboardOverview } from '@/lib/data/attendance';
+import type { AttendanceRecord, dashboardActivity, dashboardOverview } from '@/lib/data/attendance';
+import { AttendanceBreakdown } from '@/admin-ui/breakdown';
+import { dateText, label } from '@/lib/client';
 
-export function Overview({ summary }: { summary: Awaited<ReturnType<typeof dashboardOverview>> }) {
+function breakdown(attendance: AttendanceRecord[], field: 'department' | 'yearLevel'): [string, number][] {
+  const counts = new Map<string, number>();
+  for (const row of attendance) {
+    if (!row.status || row.status === 'absent') continue;
+    const value = row[field] || 'Unknown';
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return [...counts].sort(([a], [b]) => a.localeCompare(b));
+}
+
+const statusBadges = { present: 'success', late: 'warning', absent: 'danger', left_early: 'info' };
+
+export function Overview({ summary, activity }: {
+  summary: Awaited<ReturnType<typeof dashboardOverview>>;
+  activity: Awaited<ReturnType<typeof dashboardActivity>>;
+}) {
   const { departments, totals } = summary;
   const students = departments.reduce((sum, item) => sum + item.students, 0);
   const departmentCount = departments.filter(item => item.department !== 'Unassigned').length;
@@ -93,34 +110,21 @@ export function Overview({ summary }: { summary: Awaited<ReturnType<typeof dashb
               </tr>
             </thead>
             <tbody id={"recentActivity"}>
-              <tr>
-                <td colSpan={5}>{"Loading attendance?"}</td>
-              </tr>
+              {activity.attendance.slice(0, 5).map(record => <tr key={record.id}>
+                <td><code>{record.studentNumber ?? record.studentId ?? '—'}</code></td>
+                <td>{record.studentName ?? 'Unknown'}</td>
+                <td><span className="cabecs-department">{record.department || 'Unassigned'}</span></td>
+                <td>{record.eventTitle}</td>
+                <td><span className={`badge badge-${statusBadges[record.status] ?? 'secondary'}`}>{label(record.status)}</span></td>
+              </tr>)}
+              {!activity.attendance.length && <tr><td colSpan={5}>No attendance has been recorded.</td></tr>}
             </tbody>
           </table>
         </div>
       </section>
-      <div className={"row"}>
-        <div className={"col-xl-6 col-lg-6"}>
-          <div className={"card shadow mb-4"}>
-            <div className={"card-header py-3"}>
-              <h6 className={"m-0 font-weight-bold text-primary"}>{"Attended Events By Department"}</h6>
-            </div>
-            <div className={"card-body"}>
-              <canvas id={"deptBreakdownChartDashboard"} style={{"maxHeight":"280px"}} />
-            </div>
-          </div>
-        </div>
-        <div className={"col-xl-6 col-lg-6"}>
-          <div className={"card shadow mb-4"}>
-            <div className={"card-header py-3"}>
-              <h6 className={"m-0 font-weight-bold text-primary"}>{"Attended Events By Year Level"}</h6>
-            </div>
-            <div className={"card-body"}>
-              <canvas id={"yearBreakdownChartDashboard"} style={{"maxHeight":"280px"}} />
-            </div>
-          </div>
-        </div>
+      <div className="cabecs-form-grid mb-4">
+        <AttendanceBreakdown title="Recent Attendance by Department" counts={breakdown(activity.attendance, 'department')} />
+        <AttendanceBreakdown title="Recent Attendance by Year Level" counts={breakdown(activity.attendance, 'yearLevel')} />
       </div>
       <div className={"row"}>
         <div className={"col-xl-6 col-lg-6"}>
@@ -131,10 +135,14 @@ export function Overview({ summary }: { summary: Awaited<ReturnType<typeof dashb
             </div>
             <div className={"card-body"}>
               <div id={"upcomingEventsList"}>
-                <div className={"text-center text-muted"}>
-                  <i className={"fas fa-spinner fa-spin"} />
-                  {" Loading..."}
-                </div>
+                {activity.upcoming.map(event => <div className="mb-3" key={event.id}>
+                  <div className="fw-semibold">{event.title}</div>
+                  <div className="small text-muted">{dateText(event.start_time)} to {dateText(event.end_time)}</div>
+                  {event.location && <div className="small">{event.location}</div>}
+                  {[event.target_department, event.target_course, event.target_year_level].filter(Boolean).map((restriction, index) =>
+                    <span className="badge badge-info me-1" key={index}>{restriction}</span>)}
+                </div>)}
+                {!activity.upcoming.length && <p className="text-center text-muted mb-0">No upcoming events</p>}
               </div>
             </div>
           </div>
@@ -147,10 +155,22 @@ export function Overview({ summary }: { summary: Awaited<ReturnType<typeof dashb
             </div>
             <div className={"card-body"}>
               <div id={"recentAttendanceSummary"}>
-                <div className={"text-center text-muted"}>
-                  <i className={"fas fa-spinner fa-spin"} />
-                  {" Loading..."}
-                </div>
+                {activity.recentEvents.map(event => {
+                  const rate = event.total_users ? Math.round(event.attended / event.total_users * 100) : 0;
+                  return <div key={event.id} className="mb-3">
+                    <div className="d-flex justify-content-between gap-2">
+                      <div>
+                        <div className="fw-semibold">{event.title} <span className={`badge bg-${event.event_status === 'ongoing' ? 'success' : 'secondary'}`}>{label(event.event_status)}</span></div>
+                        <div className="small text-muted">{dateText(event.start_time)} to {dateText(event.end_time)}</div>
+                      </div>
+                      <div className="text-end"><strong>{rate}%</strong> <small>({event.attended}/{event.total_users})</small></div>
+                    </div>
+                    <div className="progress" style={{ height: 6 }} aria-hidden="true">
+                      <div className="progress-bar bg-success" style={{ width: `${Math.min(rate, 100)}%` }} />
+                    </div>
+                  </div>;
+                })}
+                {!activity.recentEvents.length && <p className="text-center text-muted mb-0">No ongoing or completed events</p>}
               </div>
             </div>
           </div>

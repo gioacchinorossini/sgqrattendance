@@ -2,6 +2,7 @@ import { query, transaction, type DbQuery } from '../db.mts';
 import { readEventCode } from '../session';
 import { choice, eligible, fail, found, id, now, text } from './shared';
 import { verifyEventRadius } from './event-venue';
+import { eventAttendanceClosed, eventAttendanceClosedMessage, type EventRecord } from './events';
 
 const selection = 'select a.id, a.event_id as "eventId", a.user_id as "studentId", coalesce(u.name,a.student_name) as "studentName", ' +
   'coalesce(u.student_id,a.guest_student_id) as "studentNumber", u.department, coalesce(u.course,a.guest_course) as course, ' +
@@ -10,6 +11,13 @@ const selection = 'select a.id, a.event_id as "eventId", a.user_id as "studentId
   'e.start_time as "eventStartTime", e.end_time as "eventEndTime", e.location ' +
   'from attendance_app.attendance a left join attendance_app.users u on u.id=a.user_id join attendance_app.events e on e.id=a.event_id';
 const statuses = ['present', 'late', 'absent', 'left_early'];
+
+export type AttendanceRecord = {
+  id: string; eventId: string; studentId: string | null; studentName: string | null; studentNumber: string | null;
+  email?: string | null; department: string | null; course: string | null; yearLevel: string | null; gender: string | null;
+  section: string | null; checkInTime: string | null; checkOutTime: string | null; status: string; notes: string | null;
+  eventTitle: string; eventStartTime: string; eventEndTime: string; location: string | null;
+};
 
 export async function dashboardOverview() {
   const [totals, departments] = await Promise.all([
@@ -25,11 +33,39 @@ export async function dashboardOverview() {
   return { totals: totals.rows[0], departments: departments.rows };
 }
 
-async function attendanceById(run, recordId) {
-  return found(await run(selection + ' where a.id=$1', [recordId]), 'Attendance record not found.');
+export async function dashboardActivity() {
+  const [recent, upcoming, recentEvents] = await Promise.all([
+    listAttendance('recent', new URLSearchParams({ limit: '200' })),
+    query<{ id: string; title: string; start_time: string; end_time: string; location: string | null;
+      target_department: string | null; target_course: string | null; target_year_level: string | null }>(`
+      select id, title, start_time, end_time, location, target_department, target_course, target_year_level
+      from attendance_app.events where start_time > ${now}
+      order by start_time, id limit 5`),
+    query<{ id: string; title: string; start_time: string; end_time: string; event_status: 'ongoing' | 'completed';
+      attended: number; total_users: number }>(`
+      with candidates as (
+        (select id, title, start_time, end_time, 'ongoing' as event_status
+         from attendance_app.events where is_active and start_time <= ${now} and end_time >= ${now}
+         order by start_time desc, id desc limit 5)
+        union all
+        (select id, title, start_time, end_time, 'completed' as event_status
+         from attendance_app.events where end_time < ${now}
+         order by start_time desc, id desc limit 5)
+      )
+      select c.*, count(a.id)::int as attended, (select count(*)::int from attendance_app.users) as total_users
+      from candidates c left join attendance_app.attendance a on a.event_id=c.id and a.status in ('present','late')
+      group by c.id,c.title,c.start_time,c.end_time,c.event_status
+      order by c.event_status desc,c.start_time desc,c.id desc`),
+  ]);
+  return { attendance: recent.attendances, upcoming: upcoming.rows, recentEvents: recentEvents.rows };
 }
 
-export async function listAttendance(kind: 'by_user' | 'by_event' | 'recent', params: URLSearchParams, user?: { id: string; role: string }) {
+async function attendanceById(run: DbQuery, recordId: string) {
+  return found(await run<AttendanceRecord>(selection + ' where a.id=$1', [recordId]), 'Attendance record not found.');
+}
+
+export async function listAttendance(kind: 'by_user' | 'by_event' | 'recent', params: URLSearchParams,
+    user?: { id: string; role: string }, includeEmail = false) {
   const sort = ' order by coalesce(a.check_in_time, e.start_time) desc, a.id desc';
   let filter = '';
   const values = [];
@@ -46,7 +82,8 @@ export async function listAttendance(kind: 'by_user' | 'by_event' | 'recent', pa
   const limit = kind === 'by_event' ? '' : ' limit $' + (values.push(Math.min(
     kind === 'by_user' ? 1000 : 500, Math.max(1, Number.parseInt(params.get('limit'), 10) || (kind === 'by_user' ? 500 : 200)),
   )));
-  const { rows } = await query(selection + filter + sort + limit, values);
+  const columns = includeEmail ? selection.replace('select ', 'select u.email, ') : selection;
+  const { rows } = await query<AttendanceRecord>(columns + filter + sort + limit, values);
   return { attendances: rows };
 }
 
@@ -84,7 +121,7 @@ export async function markAttendance(body) {
 export async function scanEventCode(body, user: { id: string; role: string } | null) {
   if (user && user.role !== 'student') fail(403, 'Sign in as a student to scan this QR code.');
   const code = readEventCode(body.code);
-  if (!code) fail(400, 'Scan the latest event QR code. This code is invalid or expired.');
+  if (!code) fail(400, 'This attendance QR code is invalid. Ask event staff for the event QR code.');
   if (id(body.eventId, 'event ID') !== code.eventId) fail(400, 'This QR code belongs to another event.');
   const details = {
     studentId: text(body.studentId, 'student ID', 50, { required: true }),
@@ -111,9 +148,11 @@ async function guestStudentForScan(run: DbQuery, schoolId: string) {
 
 async function recordAttendance(eventId, studentId, code, expectedAction?: 'check_in' | 'check_out', details?: StudentScanDetails) {
   return transaction(async run => {
-    const event = found(await run('select * from attendance_app.events where id=$1 and is_active for share', [eventId]), 'Event not found.');
+    const event = found(await run<EventRecord & { attendance_closed: boolean }>(
+      `select *, ${eventAttendanceClosed} as attendance_closed from attendance_app.events where id=$1 and is_active for share`, [eventId]), 'Event not found.');
     const mode = expectedAction ? 'event_qr' : 'staff_scan';
     if (event.attendance_mode !== mode) fail(409, expectedAction ? 'This event uses staff scanning.' : 'Students scan the event QR for this event.');
+    if (expectedAction && event.attendance_closed) fail(409, eventAttendanceClosedMessage);
     const guest = details && studentId == null;
     if (guest && event.require_sign_in !== false) fail(401, 'This event requires student sign-in. Reload this page to sign in.');
     const student = guest ? await guestStudentForScan(run, details.studentId) : await studentForScan(run, studentId, true);

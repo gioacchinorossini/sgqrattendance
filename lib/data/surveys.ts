@@ -4,8 +4,13 @@ import { choice, fail, found, id, now, text } from './shared';
 
 const types = ['single_choice', 'multiple_choice', 'text'];
 
-async function surveyById(run, surveyId, user, submitting = false) {
-  const survey = found(await run(
+export type SurveyRow = {
+  id: string; event_id: string; title: string; description: string | null; is_active: boolean;
+  created_by: string | null; created_at: string; updated_at: string | null; has_submitted?: boolean;
+};
+
+async function surveyById(run: DbQuery, surveyId: string, user, submitting = false) {
+  const survey = found(await run<SurveyRow>(
     'select s.*, exists (select 1 from attendance_app.survey_responses where survey_id=s.id and user_id=$2) as has_submitted ' +
     'from attendance_app.surveys s where s.id=$1' + (submitting ? ' for share' : ''), [surveyId, user.id],
   ), 'Survey not found.');
@@ -27,7 +32,7 @@ async function questionsBySurvey(run: DbQuery, surveyId: string) {
 export async function listSurveys(params, user) {
   const eventId = id(params.get('event_id'), 'event ID');
   await requireVisibleEvent(eventId, user);
-  const { rows } = await query(
+  const { rows } = await query<SurveyRow>(
     'select s.*, exists (select 1 from attendance_app.survey_responses where survey_id=s.id and user_id=$2) as has_submitted ' +
     'from attendance_app.surveys s where event_id=$1 and ($3::boolean or is_active) order by created_at desc,id desc',
     [eventId, user.id, user.role === 'admin'],
@@ -59,7 +64,7 @@ export async function createSurvey(body, user) {
 
   return transaction(async run => {
     await requireVisibleEvent(eventId, user, run);
-    const { rows: [survey] } = await run('insert into attendance_app.surveys (event_id,title,description,created_by) ' +
+    const { rows: [survey] } = await run<SurveyRow>('insert into attendance_app.surveys (event_id,title,description,created_by) ' +
       'values ($1,$2,$3,$4) returning *', [eventId, title, description, user.id]);
     for (const [index, question] of questions.entries()) {
       const { rows: [record] } = await run('insert into attendance_app.survey_questions ' +
@@ -128,9 +133,9 @@ export async function surveyStats(params) {
   const surveyId = id(params.get('survey_id'), 'survey ID');
   const questions = await questionsBySurvey(query, surveyId);
   const [counts, total] = await Promise.all([
-    query('select a.question_id,a.option_id,count(*)::int as count from attendance_app.survey_answers a ' +
+    query<{ question_id: string; option_id: string | null; count: number }>('select a.question_id,a.option_id,count(*)::int as count from attendance_app.survey_answers a ' +
       'join attendance_app.survey_responses r on r.id=a.response_id where r.survey_id=$1 group by a.question_id,a.option_id', [surveyId]),
-    query('select count(*)::int as count from attendance_app.survey_responses where survey_id=$1', [surveyId]),
+    query<{ count: number }>('select count(*)::int as count from attendance_app.survey_responses where survey_id=$1', [surveyId]),
   ]);
   const tally = new Map(counts.rows.map(row => [row.question_id + ':' + row.option_id, row.count]));
   return { survey_id: surveyId, total_submissions: total.rows[0].count, questions: questions.map(question => ({
@@ -146,8 +151,8 @@ export async function surveyStats(params) {
 export async function surveyResponses(params) {
   const surveyId = id(params.get('survey_id'), 'survey ID');
   const [responses, answers] = await Promise.all([
-    query('select id,user_id,submitted_at from attendance_app.survey_responses where survey_id=$1 order by submitted_at desc,id desc', [surveyId]),
-    query('select a.response_id,a.question_id,a.option_id,a.answer_text,o.option_text from attendance_app.survey_answers a ' +
+    query<{ id: string; user_id: string; submitted_at: string }>('select id,user_id,submitted_at from attendance_app.survey_responses where survey_id=$1 order by submitted_at desc,id desc', [surveyId]),
+    query<{ response_id: string; question_id: string; option_id: string | null; answer_text: string | null; option_text: string | null }>('select a.response_id,a.question_id,a.option_id,a.answer_text,o.option_text from attendance_app.survey_answers a ' +
       'left join attendance_app.survey_options o on o.id=a.option_id ' +
       'join attendance_app.survey_responses r on r.id=a.response_id where r.survey_id=$1 order by a.id', [surveyId]),
   ]);

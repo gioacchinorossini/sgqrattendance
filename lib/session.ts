@@ -27,7 +27,7 @@ export function createSession(userId: string) {
   return payload + '.' + sign(payload, key);
 }
 
-function verifyToken(token: unknown, purpose = '') {
+function readSignedPayload(token: unknown, purpose = '') {
   const key = secret();
   if (typeof token !== 'string' || token.length > 512 || !key) return null;
   const [payload, signature, extra] = token.split('.');
@@ -35,18 +35,16 @@ function verifyToken(token: unknown, purpose = '') {
   const actual = Buffer.from(signature);
   const expected = Buffer.from(sign(purpose + payload, key));
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
-  let session;
   try {
-    session = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    return JSON.parse(Buffer.from(payload, 'base64url').toString());
   } catch {
     return null;
   }
-  if (!Number.isSafeInteger(session?.expires) || session.expires <= Math.floor(Date.now() / 1000)) return null;
-  return session;
 }
 
 export async function getSession() {
-  const session = verifyToken((await cookies()).get(sessionCookie)?.value);
+  const session = readSignedPayload((await cookies()).get(sessionCookie)?.value);
+  if (!Number.isSafeInteger(session?.expires) || session.expires <= Math.floor(Date.now() / 1000)) return null;
   if (typeof session?.sub !== 'string' || !/^[1-9]\d{0,18}$/.test(session.sub)) return null;
   return currentUser(session.sub);
 }
@@ -58,14 +56,13 @@ export type EventScanAction = 'check_in' | 'check_out';
 export function createEventCode(eventId: string, action: EventScanAction) {
   const key = secret();
   if (!key) return null;
-  const expires = Math.floor(Date.now() / 1000) + 300;
-  const payload = Buffer.from(JSON.stringify({ eventId, action, expires })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ eventId, action })).toString('base64url');
   return eventQrPrefix + payload + '.' + sign(eventQrPrefix + payload, key);
 }
 
 export function readEventCode(code: unknown): { eventId: string; action: EventScanAction } | null {
   const payload = typeof code === 'string' && code.startsWith(eventQrPrefix)
-    ? verifyToken(code.slice(eventQrPrefix.length), eventQrPrefix) : null;
+    ? readSignedPayload(code.slice(eventQrPrefix.length), eventQrPrefix) : null;
   if (typeof payload?.eventId !== 'string' || !/^[1-9]\d{0,18}$/.test(payload.eventId)) return null;
   if (payload.action !== 'check_in' && payload.action !== 'check_out') return null;
   return { eventId: payload.eventId, action: payload.action };

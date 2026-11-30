@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { AuthForm, Brand } from '@/components/auth';
 import { Notice } from '@/components/common';
 import { eligible } from '@/lib/data/shared';
+import { eventAttendanceClosed, eventAttendanceClosedMessage } from '@/lib/data/events';
 import { query } from '@/lib/db.mts';
 import { getSession, readEventCode } from '@/lib/session';
 import { authErrorMessage } from '@/lib/auth-flow';
@@ -64,15 +65,17 @@ export default async function EventAttendancePage({ searchParams }: {
   const { code, eventId, authError, password } = await searchParams;
   if (typeof code !== 'string') return <Unavailable message="Scan the event QR code to open this form." />;
   const scan = readEventCode(code);
-  if (!scan) return <Unavailable message="This QR code is invalid or expired. Ask event staff to display a fresh code." />;
+  if (!scan) return <Unavailable message="This attendance QR code is invalid. Ask event staff for the event QR code." />;
   if (password !== undefined) redirect(eventAttendancePath(code));
   if (eventId !== undefined && eventId !== scan.eventId) return <Unavailable message="This QR code belongs to another event." />;
 
   const { rows: [event] } = await query(
-    "select title, location, start_time, target_department, target_course, target_year_level, require_sign_in from attendance_app.events where id=$1 and is_active and attendance_mode='event_qr'",
+    `select title, location, target_department, target_course, target_year_level, require_sign_in, ${eventAttendanceClosed} as attendance_closed
+     from attendance_app.events where id=$1 and is_active and attendance_mode='event_qr'`,
     [scan.eventId],
   );
   if (!event) return <Unavailable message="This event is unavailable for student QR scanning." />;
+  if (event.attendance_closed) return <Unavailable message={eventAttendanceClosedMessage} />;
   const user = await getSession();
   if (!user && event.require_sign_in !== false) return <AuthForm eventCode={code} eventTitle={event.title} error={authErrorMessage(authError)} />;
   if (user && user.role !== 'student') return <Unavailable message="Sign in with a student account to record attendance." />;

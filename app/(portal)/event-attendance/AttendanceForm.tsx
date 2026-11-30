@@ -47,6 +47,7 @@ export function AttendanceForm({
   defaultValues?: DefaultValues;
 }) {
   const [result, submit, pending] = useActionState(submitEventAttendance, null);
+  const [interactive, setInteractive] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [stepError, setStepError] = useState('');
   const [values, setValues] = useState<Record<FieldName, string>>({
@@ -60,6 +61,8 @@ export function AttendanceForm({
   const [locationError, setLocationError] = useState('');
 
   const activeStep = result?.ok ? 3 : step;
+
+  useEffect(() => { setInteractive(true); }, []);
 
   function requestLocation() {
     if (locating) return;
@@ -129,6 +132,7 @@ export function AttendanceForm({
         key={field.name}
         {...field}
         value={values[field.name]}
+        disabled={!interactive}
         required
         onChange={event => {
           const next = event.target.value;
@@ -173,7 +177,7 @@ export function AttendanceForm({
             </div>
           </div>
 
-          <form onSubmit={handleContinue} className="stack scan-form-narrow">
+          <form method="post" onSubmit={handleContinue} className="stack scan-form-narrow">
             {renderField(fields[0])}
             {renderField(fields[1])}
             <div className="field-grid">
@@ -182,7 +186,7 @@ export function AttendanceForm({
             </div>
             <Notice error>{stepError}</Notice>
             <div className="scan-actions">
-              <button className="primary scan-pill-btn" type="submit">
+              <button className="primary scan-pill-btn" type="submit" disabled={!interactive}>
                 Continue
               </button>
             </div>
@@ -251,9 +255,9 @@ export function AttendanceForm({
                     ? 'Location acquired. Ready to verify venue radius on submit.'
                     : locationError || 'Location verification is required to record attendance.'}
               </span>
-              {!locating && !coords && (
-                <button type="button" className="gps-retry-btn" onClick={requestLocation}>
-                  Retry Location
+              {!locating && (
+                <button type="button" className="gps-retry-btn" onClick={requestLocation} disabled={pending}>
+                  {coords ? 'Refresh Location' : 'Retry Location'}
                 </button>
               )}
             </div>

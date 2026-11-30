@@ -1,10 +1,12 @@
 import { AdminSection } from '@/admin-ui/section';
+import { requireAdmin } from '@/admin-ui/access';
+import { listUsers } from '@/lib/data/users';
 import { Students } from './Students';
-import { UserModal } from './UserModal';
 
-export default function StudentsPage() {
-  return <AdminSection name="users">
-    <Students />
-    <UserModal />
+export default async function StudentsPage() {
+  await requireAdmin();
+  const { users } = await listUsers();
+  return <AdminSection>
+    <Students initialUsers={users} />
   </AdminSection>;
 }

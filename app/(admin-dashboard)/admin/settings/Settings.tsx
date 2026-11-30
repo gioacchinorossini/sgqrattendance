@@ -1,129 +1,105 @@
-export function Settings() {
-  return (
-    <div id={"settings"} className={"content-section"}>
-      <header className="cabecs-page-heading">
-        <h1>System Settings</h1>
-      </header>
-      <div className={"row"}>
-        <div className={"col-md-8"}>
-          <div className={"card shadow"}>
-            <div className={"card-header"}>
-              <h6 className={"m-0 font-weight-bold text-primary"}>{"Attendance Settings"}</h6>
+'use client';
+
+import { useState, useTransition } from 'react';
+import { dateText, label } from '@/lib/client';
+import { saveAttendanceSettings, type AttendanceSettings } from './actions';
+
+const defaults: AttendanceSettings = { enabled: false, minutes: '15', frequency: 'realtime' };
+
+export function Settings({ initial, todayEvents, systemStatus, lastUpdated }: {
+  initial: AttendanceSettings; todayEvents: number; systemStatus: string; lastUpdated: string;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [updated, setUpdated] = useState(lastUpdated);
+  const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
+  const [pending, startTransition] = useTransition();
+  const changed = draft.enabled !== saved.enabled || draft.minutes !== saved.minutes || draft.frequency !== saved.frequency;
+
+  function save(values: AttendanceSettings, emergency = false) {
+    setFeedback(null);
+    startTransition(async () => {
+      try {
+        const result = await saveAttendanceSettings(values);
+        if (result.error) {
+          setFeedback({ text: result.error, error: true });
+          return;
+        }
+        const normalized = { ...values, minutes: String(Number(values.minutes)) };
+        setSaved(normalized);
+        setDraft(current => emergency ? { ...current, enabled: false } : normalized);
+        setUpdated(result.savedAt);
+        setFeedback({ text: emergency ? 'Auto status detection disabled.' : 'Settings saved.' });
+      } catch {
+        setFeedback({ text: 'Unable to save the settings. Try again.', error: true });
+      }
+    });
+  }
+
+  return <div id="settings" className="content-section">
+    <header className="cabecs-page-heading"><h1>System Settings</h1></header>
+    {feedback && <p className={`alert alert-${feedback.error ? 'danger' : 'info'}`} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
+    <div className="row g-3">
+      <div className="col-lg-8">
+        <section className="card cabecs-home-card">
+          <h2 className="card-header">Attendance Settings</h2>
+          <form className="card-body cabecs-form-stack" onSubmit={event => { event.preventDefault(); save(draft); }}>
+            <label className="form-check form-switch">
+              <input type="checkbox" className="form-check-input" checked={draft.enabled} disabled={pending}
+                onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />
+              <span className="form-check-label">Enable Auto Status Detection</span>
+            </label>
+            <p className="text-muted mb-0">Mark arrivals after the grace period as late and departures before the event ends as left early.</p>
+            <div className="cabecs-form-grid">
+              <label className="form-label">Late Arrival Grace Period (minutes)
+                <input className="form-control" type="number" min="0" max="120" required value={draft.minutes}
+                  disabled={pending || !draft.enabled} onChange={event => setDraft({ ...draft, minutes: event.target.value })} />
+              </label>
+              <label className="form-label">Status Update Frequency
+                <select className="form-select" value={draft.frequency} disabled={pending || !draft.enabled}
+                  onChange={event => setDraft({ ...draft, frequency: event.target.value })}>
+                  <option value="realtime">Real-time (immediate)</option>
+                  <option value="batch">Batch (every 5 minutes)</option>
+                  <option value="manual">Manual (admin approval)</option>
+                </select>
+              </label>
             </div>
-            <div className={"card-body"}>
-              <div className={"row mb-4"}>
-                <div className={"col-md-8"}>
-                  <h6 className={"mb-3"}>{"Auto Status Detection"}</h6>
-                  <p className={"text-muted mb-3"}>{"Automatically detect late arrivals and early departures based on event timing"}</p>
-                  <div className={"form-check form-switch"}>
-                    <input className={"form-check-input"} type={"checkbox"} id={"autoStatusToggle"} style={{"width":"3rem","height":"1.5rem"}} />
-                    <label className={"form-check-label ms-2"} htmlFor={"autoStatusToggle"}>
-                      <strong>{"Enable Auto Status Detection"}</strong>
-                    </label>
-                  </div>
-                  <div className={"mt-3"} id={"autoStatusDetails"}>
-                    <div className={"alert alert-info"}>
-                      <i className={"fas fa-info-circle"} />
-                      <strong>{"Features:"}</strong>
-                      <ul className={"mb-0 mt-2"}>
-                        <li>
-                          <strong>{"Late Detection:"}</strong>
-                          {" Automatically mark students as \"late\" if they arrive more than 15 minutes after event start time"}
-                        </li>
-                        <li>
-                          <strong>{"Early Departure Detection:"}</strong>
-                          {" Automatically mark students as \"left early\" if they leave before event end time"}
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-                <div className={"col-md-4"}>
-                  <div className={"text-center"}>
-                    <div className={"status-indicator"} id={"statusIndicator"}>
-                      <i className={"fas fa-toggle-off fa-3x text-muted"} />
-                    </div>
-                    <p className={"mt-2 text-muted"} id={"statusText"}>{"Disabled"}</p>
-                  </div>
-                </div>
-              </div>
-              <hr />
-              <div className={"row mb-4"}>
-                <div className={"col-md-6"}>
-                  <label className={"form-label"}>{"Late Arrival Grace Period (minutes)"}</label>
-                  <input type={"number"} className={"form-control"} id={"lateGracePeriod"} defaultValue={"15"} min={"0"} max={"60"} disabled />
-                  <small className={"text-muted"}>{"Time allowed after event start before marking as late"}</small>
-                </div>
-                <div className={"col-md-6"}>
-                  <label className={"form-label"}>{"Status Update Frequency"}</label>
-                  <select className={"form-select"} id={"updateFrequency"} disabled>
-                    <option value={"realtime"}>{"Real-time (immediate)"}</option>
-                    <option value={"batch"}>{"Batch (every 5 minutes)"}</option>
-                    <option value={"manual"}>{"Manual (admin approval)"}</option>
-                  </select>
-                  <small className={"text-muted"}>{"How often status updates are processed"}</small>
-                </div>
-              </div>
-              <div className={"row"}>
-                <div className={"col-12"}>
-                  <button type={"button"} className={"btn btn-primary"} id={"saveSettings"} disabled>
-                    <i className={"fas fa-save"} />
-                    {" Save Settings "}
-                  </button>
-                  <button type={"button"} className={"btn btn-outline-secondary"} id={"resetSettings"}>
-                    <i className={"fas fa-undo"} />
-                    {" Reset to Default "}
-                  </button>
-                </div>
-              </div>
+            <div className="d-flex flex-wrap gap-2">
+              <button type="submit" className="btn btn-primary" disabled={pending || !changed}>{pending ? 'Saving…' : 'Save Settings'}</button>
+              <button type="button" className="btn btn-outline-secondary" disabled={pending} onClick={() => {
+                if (!window.confirm('Restore the default settings in this form?')) return;
+                setDraft(defaults);
+                setFeedback({ text: 'Defaults restored. Save Settings to apply them.' });
+              }}>Reset to Default</button>
             </div>
+          </form>
+        </section>
+      </div>
+      <div className="col-lg-4">
+        <section className="card cabecs-home-card">
+          <h2 className="card-header">Current Status</h2>
+          <dl className="card-body mb-0">
+            <dt>System Status</dt><dd>{label(systemStatus)}</dd>
+            <dt>Auto Detection</dt><dd>{saved.enabled ? 'Enabled' : 'Disabled'}</dd>
+            <dt>Last Updated</dt><dd>{updated ? dateText(updated) : 'Never'}</dd>
+            <dt>Total Events Today</dt><dd className="mb-0">{todayEvents}</dd>
+          </dl>
+        </section>
+        <section className="card cabecs-home-card mt-3">
+          <h2 className="card-header">Quick Actions</h2>
+          <div className="card-body d-grid gap-2">
+            <button type="button" className="btn btn-outline-secondary" disabled={pending} onClick={() => {
+              const grace = Number(draft.minutes);
+              setFeedback({ text: !draft.enabled ? 'Automatic detection is disabled.' :
+                Number.isInteger(grace) && draft.minutes !== '' && grace >= 0 && grace <= 120
+                  ? `A student arriving ${grace + 1} minutes after the start would be marked late.` : 'Enter a grace period between 0 and 120 minutes.' });
+            }}>Test Detection</button>
+            <button type="button" className="btn btn-outline-danger" disabled={pending || !saved.enabled} onClick={() => {
+              if (window.confirm('Disable automatic attendance status detection now?')) save({ ...saved, enabled: false }, true);
+            }}>Emergency Disable</button>
           </div>
-        </div>
-        <div className={"col-md-4"}>
-          <div className={"card shadow"}>
-            <div className={"card-header"}>
-              <h6 className={"m-0 font-weight-bold text-primary"}>{"Current Status"}</h6>
-            </div>
-            <div className={"card-body"}>
-              <div className={"mb-3"}>
-                <h6>{"System Status"}</h6>
-                <span className={"badge bg-success"} id={"systemStatus"}>{"Active"}</span>
-              </div>
-              <div className={"mb-3"}>
-                <h6>{"Auto Detection"}</h6>
-                <span className={"badge bg-secondary"} id={"detectionStatus"}>{"Disabled"}</span>
-              </div>
-              <div className={"mb-3"}>
-                <h6>{"Last Updated"}</h6>
-                <small className={"text-muted"} id={"lastUpdated"}>{"Never"}</small>
-              </div>
-              <div className={"mb-3"}>
-                <h6>{"Total Events Today"}</h6>
-                <span className={"text-primary"} id={"todayEvents"}>{"0"}</span>
-              </div>
-            </div>
-          </div>
-          <div className={"card shadow mt-3"}>
-            <div className={"card-header"}>
-              <h6 className={"m-0 font-weight-bold text-primary"}>{"Quick Actions"}</h6>
-            </div>
-            <div className={"card-body"}>
-              <button type={"button"} className={"btn btn-outline-warning btn-sm w-100 mb-2"} id={"testDetection"}>
-                <i className={"fas fa-vial"} />
-                {" Test Detection "}
-              </button>
-              <button type={"button"} className={"btn btn-outline-info btn-sm w-100 mb-2"} id={"viewLogs"}>
-                <i className={"fas fa-list"} />
-                {" View Logs "}
-              </button>
-              <button type={"button"} className={"btn btn-outline-danger btn-sm w-100"} id={"emergencyDisable"}>
-                <i className={"fas fa-stop-circle"} />
-                {" Emergency Disable "}
-              </button>
-            </div>
-          </div>
-        </div>
+        </section>
       </div>
     </div>
-  );
+  </div>;
 }

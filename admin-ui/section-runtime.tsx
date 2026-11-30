@@ -5,13 +5,6 @@ import type { AdminSectionName } from './section';
 import type { AdminController } from './controller';
 
 const sections = {
-  dashboard: () => import('@/app/(admin-dashboard)/admin/controller'),
-  events: () => import('@/app/(admin-dashboard)/admin/events/controller'),
-  attendance: () => import('@/app/(admin-dashboard)/admin/attendance/controller'),
-  users: () => import('@/app/(admin-dashboard)/admin/students/controller'),
-  surveys: () => import('@/app/(admin-dashboard)/admin/surveys/controller'),
-  reports: () => import('@/app/(admin-dashboard)/admin/reports/controller'),
-  settings: () => import('@/app/(admin-dashboard)/admin/settings/controller'),
   'qr-scanner': () => import('@/app/(admin-dashboard)/admin/qr-scanner/controller'),
   'rfid-scanner': () => import('@/app/(admin-dashboard)/admin/rfid-scanner/controller'),
 } satisfies Record<AdminSectionName, () => Promise<{ default: new () => AdminController }>>;

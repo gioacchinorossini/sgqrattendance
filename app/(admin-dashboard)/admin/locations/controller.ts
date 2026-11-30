@@ -1,12 +1,13 @@
 // @ts-nocheck
 // Preserves the existing DOM bindings for this admin feature.
 import type { LocationRecord } from '@/lib/data/settings';
-import { AdminController, bootstrap, cleanMarkup } from '@/admin-ui/controller';
+import { AdminController, bootstrap } from '@/admin-ui/controller';
 
 export default class LocationsController extends AdminController {
     locations: LocationRecord[];
 
-    constructor(locations: LocationRecord[] = [], private readonly refresh?: () => void) {
+    constructor(locations: LocationRecord[] = [], private readonly refresh?: () => void,
+        private readonly onLoaded?: (locations: LocationRecord[]) => void) {
         super();
         this.locations = locations;
     }
@@ -51,26 +52,13 @@ export default class LocationsController extends AdminController {
             const response = await this.request(`${this.apiBaseUrl}/locations/list`);
             const data = await response.json();
             if (!data.success) throw new Error(data.message || 'Failed to load locations');
+            if (this.lifecycle.signal.aborted) return;
             this.locations = data.locations || [];
-            this.populateEventLocationSelect();
+            this.onLoaded?.(this.locations);
         } catch (error) {
             if (this.lifecycle.signal.aborted) return;
             console.error('Error loading locations:', error);
             this.showNotification('Error loading locations', 'error');
-        }
-    }
-
-    populateEventLocationSelect() {
-        const select = document.getElementById('eventLocationSelect');
-        if (!select) return;
-        const current = select.value;
-        select.innerHTML = cleanMarkup('<option value="">Select location</option>' +
-            (this.locations || [])
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .map(loc => `<option value="${this.escapeHtml(loc.name)}">${this.escapeHtml(loc.name)}</option>`)
-                .join(''));
-        if (current && [...select.options].some(o => o.value === current)) {
-            select.value = current;
         }
     }
 

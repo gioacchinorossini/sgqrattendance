@@ -70,6 +70,7 @@ type FieldProps = {
   placeholder?: string;
   pattern?: string;
   required?: boolean;
+  disabled?: boolean;
   minLength?: number;
   maxLength?: number;
   min?: string | number;

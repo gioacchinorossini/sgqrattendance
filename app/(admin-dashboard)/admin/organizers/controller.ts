@@ -1,9 +1,14 @@
 // @ts-nocheck
 // Preserves the existing DOM bindings for this admin feature.
-import { AdminController, bootstrap, cleanMarkup } from '@/admin-ui/controller';
+import { AdminController, bootstrap } from '@/admin-ui/controller';
+import type { OrganizerRecord } from '@/lib/data/settings';
 
 export default class OrganizersController extends AdminController {
-    organizers = [];
+    organizers: OrganizerRecord[] = [];
+
+    constructor(private readonly onLoaded?: (organizers: OrganizerRecord[]) => void) {
+        super();
+    }
 
     async initialize() {
         this.bind();
@@ -27,24 +32,13 @@ export default class OrganizersController extends AdminController {
             const response = await this.request(`${this.apiBaseUrl}/organizers/list`);
             const data = await response.json();
             if (!data.success) throw new Error(data.message || 'Failed to load organizers');
-            this.organizers = (data.organizers || []).map(o => ({ id: o.id, name: o.name, description: o.description }));
-            this.populateEventOrganizerSelect();
+            if (this.lifecycle.signal.aborted) return;
+            this.organizers = data.organizers || [];
+            this.onLoaded?.(this.organizers);
         } catch (error) {
             if (this.lifecycle.signal.aborted) return;
             console.error('Error loading organizers:', error);
             this.showNotification('Error loading organizers', 'error');
-        }
-    }
-
-    populateEventOrganizerSelect() {
-        const select = document.getElementById('eventOrganizerSelect');
-        if (!select) return;
-        const current = select.value;
-        const organizers = (this.organizers || []).slice().sort((a, b) => a.name.localeCompare(b.name));
-        select.innerHTML = cleanMarkup('<option value="">Select organizer</option>' +
-            organizers.map(o => `<option value="${this.escapeHtml(o.name)}">${this.escapeHtml(o.name)}</option>`).join(''));
-        if (current && [...select.options].some(o => o.value === current)) {
-            select.value = current;
         }
     }
 
