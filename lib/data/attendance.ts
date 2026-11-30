@@ -49,7 +49,7 @@ export async function dashboardOverview() {
     count.today += row.today;
     departments.set(department, count);
   }
-  return { totals: totals.rows[0], departments: [...departments.values()].sort((a, b) => a.department.localeCompare(b)) };
+  return { totals: totals.rows[0], departments: [...departments.values()].sort((a, b) => a.department.localeCompare(b.department)) };
 }
 
 export async function dashboardActivity() {
