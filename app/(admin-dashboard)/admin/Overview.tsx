@@ -1,16 +1,6 @@
-import type { AttendanceRecord, dashboardActivity, dashboardOverview } from '@/lib/data/attendance';
-import { AttendanceBreakdown } from '@/admin-ui/breakdown';
+import type { dashboardActivity, dashboardOverview } from '@/lib/data/attendance';
+import { AttendanceBreakdown, attendanceCounts } from '@/admin-ui/breakdown';
 import { dateText, label } from '@/lib/client';
-
-function breakdown(attendance: AttendanceRecord[], field: 'department' | 'yearLevel'): [string, number][] {
-  const counts = new Map<string, number>();
-  for (const row of attendance) {
-    if (!row.status || row.status === 'absent') continue;
-    const value = row[field] || 'Unknown';
-    counts.set(value, (counts.get(value) ?? 0) + 1);
-  }
-  return [...counts].sort(([a], [b]) => a.localeCompare(b));
-}
 
 const statusBadges = { present: 'success', late: 'warning', absent: 'danger', left_early: 'info' };
 
@@ -122,9 +112,10 @@ export function Overview({ summary, activity }: {
           </table>
         </div>
       </section>
-      <div className="cabecs-form-grid mb-4">
-        <AttendanceBreakdown title="Recent Attendance by Department" counts={breakdown(activity.attendance, 'department')} />
-        <AttendanceBreakdown title="Recent Attendance by Year Level" counts={breakdown(activity.attendance, 'yearLevel')} />
+      <div className="cabecs-breakdown-grid mb-4">
+        <AttendanceBreakdown title="Recent Attendance by Department" counts={attendanceCounts(activity.attendance, 'department')} />
+        <AttendanceBreakdown title="Recent Attendance by Course" counts={attendanceCounts(activity.attendance, 'course')} />
+        <AttendanceBreakdown title="Recent Attendance by Year Level" counts={attendanceCounts(activity.attendance, 'yearLevel')} />
       </div>
       <div className={"row"}>
         <div className={"col-xl-6 col-lg-6"}>

@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { courses, departments, genders, years } from '../lib/client';
+import { useState } from 'react';
+import { genders, years } from '../lib/client';
+import { courseOptions, departmentForCourse } from '../lib/student-options';
 import { eventAttendancePath } from '../lib/event-attendance-link';
 import { Field, Notice } from './common';
 
@@ -20,6 +22,7 @@ export function AuthForm({ register = false, eventCode, eventTitle, error }: {
   eventTitle?: string;
   error?: string;
 }) {
+  const [course, setCourse] = useState('');
   return <main className="auth-shell">
     <section className="auth-content">
       <div className={'auth-form' + (register ? ' auth-form-wide' : '')}>
@@ -36,8 +39,11 @@ export function AuthForm({ register = false, eventCode, eventTitle, error }: {
             {register && <>
               <Field label="Student ID" name="studentId" placeholder="00-0000-000" pattern="[0-9]{2}-[0-9]{4}-[0-9]{3}" required />
               <Field label="Year level" name="yearLevel" options={years} optionalLabel="Select year" required />
-              <Field label="Department" name="department" options={departments} optionalLabel="Select department" required />
-              <Field label="Course" name="course" options={courses} optionalLabel="Select course" required />
+              <Field label="Course" name="course" options={courseOptions} optionalLabel="Select course" value={course}
+                onChange={event => setCourse(event.target.value)} required />
+              <label className="field"><span>Department</span>
+                <input value={departmentForCourse(course) ?? ''} placeholder="Set by course" readOnly />
+              </label>
               <Field label="Gender" name="gender" options={genders} optionalLabel="Select gender" required />
               <Field label="Birth date" name="birthdate" type="date" required />
             </>}

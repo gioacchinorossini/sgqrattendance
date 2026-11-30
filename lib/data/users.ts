@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { query } from '../db.mts';
 import { choice, date, fail, found, id, now, text } from './shared';
+import { departmentForCourse, normalizeCourse, normalizeDepartment, studentOption, years } from '../student-options';
 
 const columns = 'id, name, email, student_id, year_level, department, course, gender, birthdate, role, created_at, updated_at';
 const roles = ['student', 'officer', 'admin'];
@@ -25,9 +26,18 @@ export type UserRow = {
   updated_at: string | null;
 };
 
+function rosterOptions(row: UserRow): UserRow {
+  return {
+    ...row,
+    course: normalizeCourse(row.course) ?? row.course,
+    department: departmentForCourse(row.course) ?? normalizeDepartment(row.department) ?? null,
+    year_level: studentOption(row.year_level, years) ?? row.year_level,
+  };
+}
+
 function profile(row: UserRow | undefined) {
   if (!row) return null;
-  const { student_id, year_level, created_at, updated_at, ...user } = row;
+  const { student_id, year_level, created_at, updated_at, ...user } = rosterOptions(row);
   return { ...user, studentId: student_id, yearLevel: year_level, createdAt: created_at, updatedAt: updated_at ?? created_at };
 }
 
@@ -56,18 +66,22 @@ function userFields(body, registering) {
   const name = text(body.name, 'name', 100, required);
   const email = text(body.email, 'email address', 150, required).toLowerCase();
   const student = text(registering ? body.studentId : body.student_id, 'student ID', 50, required);
-  const year = text(registering ? body.yearLevel : body.year_level, 'year level', 50, { required: registering });
-  const department = text(body.department, 'department', 100, { required: registering });
-  const course = text(body.course, 'course', 100, { required: registering });
+  const submittedYear = text(registering ? body.yearLevel : body.year_level, 'year level', 50);
+  const submittedCourse = text(body.course, 'course', 100, required);
+  const course = normalizeCourse(submittedCourse);
+  const year = studentOption(submittedYear, years);
+  const department = departmentForCourse(course) ?? normalizeDepartment(text(body.department, 'department', 100));
   const gender = registering || body.gender ? choice(body.gender, 'gender', genders) : null;
   const birthdate = registering || body.birthdate ? date(body.birthdate, 'birth date') : null;
   if (!emailPattern.test(email)) fail(400, 'Invalid email address.');
   if (registering) {
+    if (!course) fail(400, 'Choose a course from the list.');
+    if (!year) fail(400, 'Choose a year level from the list.');
     if (!email.endsWith('@csab.edu.ph')) fail(400, 'Email must be a csab.edu.ph address.');
     if (!/^[A-Za-z][A-Za-z .'-]*[A-Za-z]$/.test(name)) fail(400, 'Invalid name.');
     if (!/^\d{2}-\d{4}-\d{3}$/.test(student)) fail(400, 'Student ID must use the format NN-NNNN-NNN.');
   }
-  return [name, email, student, year, department, course, gender, birthdate];
+  return [name, email, student, year ?? submittedYear, department ?? null, course ?? submittedCourse, gender, birthdate];
 }
 
 export async function register(body, byAdmin = false) {
@@ -88,7 +102,7 @@ export async function register(body, byAdmin = false) {
 
 export async function listUsers() {
   const { rows } = await query<UserRow>('select ' + columns + ' from attendance_app.users order by name, id');
-  return { users: rows };
+  return { users: rows.map(rosterOptions) };
 }
 
 export async function updateUser(body) {
@@ -99,5 +113,5 @@ export async function updateUser(body) {
     'gender=$7,birthdate=$8,role=$9,updated_at=' + now + ' where id=$10 returning ' + columns,
     [...values, role, id(body.id, 'user ID')],
   ), 'User not found.');
-  return { user };
+  return { user: rosterOptions(user) };
 }

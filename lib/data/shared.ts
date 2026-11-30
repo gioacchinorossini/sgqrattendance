@@ -1,3 +1,5 @@
+import { departmentForCourse, matchesCourse, normalizeDepartment } from '../student-options';
+
 export const now = "timezone('Asia/Manila', now())";
 
 export class ApiError extends Error {
@@ -47,8 +49,8 @@ export function date(value, field, timeRequired = false) {
 
 export function eligible(event, user) {
   const same = (target, value) => !target?.trim() || target.trim().toLowerCase() === value?.trim().toLowerCase();
-  return same(event.target_department, user.department) &&
-    same(event.target_course, user.course) && same(event.target_year_level, user.yearLevel);
+  return same(normalizeDepartment(event.target_department), departmentForCourse(user.course) ?? normalizeDepartment(user.department)) &&
+    (!event.target_course?.trim() || matchesCourse(event.target_course, user.course)) && same(event.target_year_level, user.yearLevel);
 }
 
 export function found(result, message) {
@@ -56,3 +58,4 @@ export function found(result, message) {
   if (!row) fail(404, message);
   return row;
 }
+

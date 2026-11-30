@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useState, type FormEvent } from 'react';
 import { Field, Notice } from '@/components/common';
-import { courses, years } from '@/lib/student-options';
+import { courseOptions, departmentForCourse, years } from '@/lib/student-options';
 import { submitEventAttendance } from './actions';
 
 const fields = [
   { name: 'studentId', label: 'Student ID Number', maxLength: 50, placeholder: '00-0000-000' },
   { name: 'name', label: 'Full Name', maxLength: 100, placeholder: 'Juan Dela Cruz', autoComplete: 'name' },
-  { name: 'course', label: 'Course', options: courses, optionalLabel: 'Select course' },
+  { name: 'course', label: 'Course', options: courseOptions, optionalLabel: 'Select course' },
   { name: 'yearLevel', label: 'Year level', options: years, optionalLabel: 'Select year level' },
   { name: 'section', label: 'Section', maxLength: 50, placeholder: 'e.g. 2A' },
 ] as const;
@@ -64,6 +64,7 @@ export function AttendanceForm({
   const [locationError, setLocationError] = useState('');
 
   const activeStep = result?.ok ? 3 : step;
+  const department = departmentForCourse(values.course);
 
   useEffect(() => { setInteractive(true); }, []);
 
@@ -188,6 +189,7 @@ export function AttendanceForm({
               {renderField(fields[2])}
               {renderField(fields[3])}
             </div>
+            {department && <p className="muted scan-department">Department: <strong>{department}</strong></p>}
             {renderField(fields[4])}
             <Notice error>{stepError}</Notice>
             <div className="scan-actions">
@@ -224,6 +226,7 @@ export function AttendanceForm({
                 <span>Year level:</span>
                 <strong>{values.yearLevel}</strong>
               </div>
+              {department && <div><span>Department:</span><strong>{department}</strong></div>}
               <div>
                 <span>Event:</span>
                 <strong className="digital-id-event">{eventTitle}</strong>
@@ -336,6 +339,7 @@ export function AttendanceForm({
                 <span>Year level:</span>
                 <strong>{result.record?.yearLevel || values.yearLevel}</strong>
               </div>
+              {department && <div><span>Department:</span><strong>{department}</strong></div>}
               <div>
                 <span>Status:</span>
                 <span className="status" data-status={result.record?.status || 'present'}>

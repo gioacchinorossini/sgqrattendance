@@ -48,8 +48,8 @@ test.describe('attendance backed by Supabase fixtures', () => {
   test.beforeAll(async () => {
     await query('insert into attendance_app.users (email,name,password_hash,student_id,course,role) values ($1,$2,$3,$4,$5,$6)',
       [email, fixture, await bcrypt.hash(password, 4), studentId, 'BSIT', 'admin']);
-    await query('insert into attendance_app.users (email,name,password_hash,student_id,course,role) values ($1,$2,$3,$4,$5,$6)',
-      [studentEmail, studentName, await bcrypt.hash(password, 4), studentNumber, 'BSIT', 'student']);
+    await query('insert into attendance_app.users (email,name,password_hash,student_id,course,role,year_level) values ($1,$2,$3,$4,$5,$6,$7)',
+      [studentEmail, studentName, await bcrypt.hash(password, 4), studentNumber, 'BSIT', 'student', '3rd Year']);
     await query('insert into attendance_app.locations (name,latitude,longitude,radius_meters) values ($1,$2,$3,100)',
       [fixture, center.latitude, center.longitude]);
     await query("insert into attendance_app.events (title,location,start_time,end_time,attendance_mode,require_sign_in) " +
@@ -188,7 +188,8 @@ test.describe('attendance backed by Supabase fixtures', () => {
     async function fillGuestDetails(guest: Page) {
       await guest.getByLabel('Student ID').fill(guestNumber);
       await guest.getByLabel('Full name').fill('Attendance Test Guest');
-      await guest.getByLabel('Course').fill('BSIT');
+      await guest.getByRole('combobox', { name: 'Course' }).selectOption('BSIT');
+      await guest.getByRole('combobox', { name: 'Year level' }).selectOption('2nd Year');
       await guest.getByLabel('Section').fill('2A');
       await guest.getByRole('button', { name: 'Continue' }).click();
     }
@@ -221,7 +222,21 @@ test.describe('attendance backed by Supabase fixtures', () => {
     await page.locator('#eventQrModal').getByRole('button', { name: 'Close', exact: true }).click();
     await event.getByRole('button', { name: 'View event details' }).click();
     const details = page.getByRole('dialog', { name: fixture });
-    await expect(details.getByRole('row').filter({ hasText: 'Attendance Test Guest' })).toBeVisible();
+    await expect(details.locator('.modal-content')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    const guestRecord = details.getByRole('row').filter({ hasText: 'Attendance Test Guest' });
+    await expect(guestRecord.getByRole('cell', { name: 'BSIT', exact: true })).toBeVisible();
+    await expect(guestRecord.getByRole('cell', { name: '2nd Year', exact: true })).toBeVisible();
+    const diagrams = [
+      ['By Department', /Unknown: 1/], ['By Course', /BSIT: 1/], ['By Year Level', /2nd Year: 1/],
+    ] as const;
+    for (const [title, summary] of diagrams) {
+      const chart = details.getByRole('img', { name: `${title} attendance chart` });
+      await expect(chart).toHaveAccessibleDescription(summary);
+      await expect.poll(() => chart.evaluate((canvas: HTMLCanvasElement) => {
+        const pixels = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
+        return pixels?.some((value, index) => index % 4 === 3 && value > 0);
+      })).toBe(true);
+    }
     await details.getByRole('button', { name: 'Close details' }).click();
     await expect(event).toContainText('No sign-in required');
     await event.getByRole('button', { name: 'Edit event' }).click();
@@ -241,6 +256,8 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await student.getByLabel('Password', { exact: true }).fill(password);
       await student.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(student.getByLabel('Student ID')).toHaveValue(studentNumber);
+      await expect(student.getByRole('combobox', { name: 'Course' })).toHaveValue('BSIT');
+      await expect(student.getByRole('combobox', { name: 'Year level' })).toHaveValue('3rd Year');
       await student.getByLabel('Section').fill('2A');
       await student.getByRole('button', { name: 'Continue' }).click();
       await student.getByRole('button', { name: 'Record Attendance' }).click();
@@ -297,7 +314,8 @@ test.describe('attendance backed by Supabase fixtures', () => {
       }
       await guest.getByLabel('Student ID').fill('Timed-' + randomUUID());
       await guest.getByLabel('Full name').fill('Timing Test Guest');
-      await guest.getByLabel('Course').fill('BSIT');
+      await guest.getByRole('combobox', { name: 'Course' }).selectOption('BSIT');
+      await guest.getByRole('combobox', { name: 'Year level' }).selectOption('2nd Year');
       await guest.getByLabel('Section').fill('2A');
       await guest.getByRole('button', { name: 'Continue' }).click();
       const record = guest.getByRole('button', { name: 'Record Attendance' });

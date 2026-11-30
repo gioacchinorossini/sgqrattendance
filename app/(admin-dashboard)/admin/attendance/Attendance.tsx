@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { AdminDialog } from '@/admin-ui/dialog';
 import { attendanceStudentKey, campusDate, dateText, downloadCsv, label, statuses } from '@/lib/client';
 import type { AttendanceRecord } from '@/lib/data/attendance';
+import { courseOptions, normalizeCourse, studentOption, years } from '@/lib/student-options';
 import { saveAttendanceRecord } from './actions';
 
 const defaults = { event: '', status: '', student: '', from: '', to: '', sort: 'latest' };
@@ -56,7 +57,7 @@ function RecordDialog({ record, editing, onClose, onSave }: {
     }
   }
 
-  const studentInfo = [record.studentNumber, record.course, record.section && `Section ${record.section}`].filter(Boolean).join(' · ');
+  const studentInfo = [record.studentNumber, record.course, record.department, record.yearLevel, record.section && `Section ${record.section}`].filter(Boolean).join(' · ');
   return <AdminDialog id="attendanceRecordDialog" title={editing ? 'Edit attendance' : 'Attendance details'} onClose={onClose} footer={<>
     <button type="button" className="btn btn-secondary" onClick={onClose}>{editing ? 'Cancel' : 'Close'}</button>
     {editing && <button className="btn btn-primary" type="submit" form="editAttendanceRecord" disabled={pending}>
@@ -84,6 +85,20 @@ function RecordDialog({ record, editing, onClose, onSave }: {
         </dl>
       </section>
       {editing ? <>
+        <div className="cabecs-form-grid">
+          <label className="form-label attendance-record-field">Course
+            <select name="course" className="form-select" defaultValue={normalizeCourse(record.course) ?? ''} disabled={pending}>
+              <option value="">Select course</option>
+              {courseOptions.map(option => <option key={option.value} value={option.value}>{option.text}</option>)}
+            </select>
+          </label>
+          <label className="form-label attendance-record-field">Year level
+            <select name="yearLevel" className="form-select" defaultValue={studentOption(record.yearLevel, years) ?? ''} disabled={pending}>
+              <option value="">Select year level</option>
+              {years.map(year => <option key={year}>{year}</option>)}
+            </select>
+          </label>
+        </div>
         <label className="form-label attendance-record-field">Status
           <select name="status" className="form-select" defaultValue={record.status} disabled={pending}>
             {statuses.map(status => <option value={status} key={status}>{label(status)}</option>)}

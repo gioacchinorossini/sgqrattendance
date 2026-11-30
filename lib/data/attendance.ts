@@ -3,10 +3,12 @@ import { readEventCode } from '../session';
 import { choice, eligible, fail, found, id, now, text } from './shared';
 import { verifyEventRadius } from './event-venue';
 import { eventAttendanceClosed, eventAttendanceClosedMessage, type EventRecord } from './events';
+import { departmentForCourse, matchesCourse, normalizeCourse, normalizeDepartment, studentOption, years } from '../student-options';
 
+const attendanceCourse = "coalesce(nullif(trim(a.recorded_course),''),nullif(trim(a.guest_course),''),nullif(trim(u.course),''))";
 const selection = 'select a.id, a.event_id as "eventId", a.user_id as "studentId", coalesce(u.name,a.student_name) as "studentName", ' +
-  'coalesce(u.student_id,a.guest_student_id) as "studentNumber", u.department, coalesce(u.course,a.guest_course) as course, ' +
-  'u.year_level as "yearLevel", u.gender, a.section, a.check_in_time as "checkInTime", ' +
+  `coalesce(u.student_id,a.guest_student_id) as "studentNumber", u.department, ${attendanceCourse} as course, ` +
+  `coalesce(nullif(trim(a.recorded_year_level),''),nullif(trim(u.year_level),'')) as "yearLevel", u.gender, a.section, a.check_in_time as "checkInTime", ` +
   'a.check_out_time as "checkOutTime", a.status, a.notes, e.title as "eventTitle", ' +
   'e.start_time as "eventStartTime", e.end_time as "eventEndTime", e.location ' +
   'from attendance_app.attendance a left join attendance_app.users u on u.id=a.user_id join attendance_app.events e on e.id=a.event_id';
@@ -19,18 +21,35 @@ export type AttendanceRecord = {
   eventTitle: string; eventStartTime: string; eventEndTime: string; location: string | null;
 };
 
+function attendanceOptions(row: AttendanceRecord): AttendanceRecord {
+  return {
+    ...row,
+    course: normalizeCourse(row.course) ?? (row.course?.trim() || null),
+    department: departmentForCourse(row.course) ?? normalizeDepartment(row.department) ?? null,
+    yearLevel: studentOption(row.yearLevel, years) ?? (row.yearLevel?.trim() || null),
+  };
+}
+
 export async function dashboardOverview() {
-  const [totals, departments] = await Promise.all([
+  const [totals, breakdown] = await Promise.all([
     query<{ records: number; today: number }>('select count(*)::int as records, count(*) filter (where check_in_time >= (' + now +
       ')::date and check_in_time < (' + now + ')::date + 1)::int as today from attendance_app.attendance'),
-    query<{ department: string; students: number; today: number }>(`select coalesce(nullif(trim(u.department), ''), 'Unassigned') as department,
+    query<{ course: string | null; department: string | null; students: number; today: number }>(`select u.course, u.department,
       count(*)::int as students, coalesce(sum(today.check_ins), 0)::int as today
       from attendance_app.users u
       left join (select user_id, count(*) as check_ins from attendance_app.attendance
         where check_in_time >= (${now})::date and check_in_time < (${now})::date + 1 group by user_id) today on today.user_id=u.id
-      where u.role='student' group by 1 order by 1`),
+      where u.role='student' group by u.course,u.department`),
   ]);
-  return { totals: totals.rows[0], departments: departments.rows };
+  const departments = new Map<string, { department: string; students: number; today: number }>();
+  for (const row of breakdown.rows) {
+    const department = departmentForCourse(row.course) ?? normalizeDepartment(row.department) ?? 'Unassigned';
+    const count = departments.get(department) ?? { department, students: 0, today: 0 };
+    count.students += row.students;
+    count.today += row.today;
+    departments.set(department, count);
+  }
+  return { totals: totals.rows[0], departments: [...departments.values()].sort((a, b) => a.department.localeCompare(b)) };
 }
 
 export async function dashboardActivity() {
@@ -61,7 +80,8 @@ export async function dashboardActivity() {
 }
 
 async function attendanceById(run: DbQuery, recordId: string) {
-  return found(await run<AttendanceRecord>(selection + ' where a.id=$1', [recordId]), 'Attendance record not found.');
+  const record = found(await run<AttendanceRecord>(selection + ' where a.id=$1', [recordId]), 'Attendance record not found.');
+  return attendanceOptions(record);
 }
 
 export async function listAttendance(kind: 'by_user' | 'by_event' | 'recent', params: URLSearchParams,
@@ -84,7 +104,7 @@ export async function listAttendance(kind: 'by_user' | 'by_event' | 'recent', pa
   )));
   const columns = includeEmail ? selection.replace('select ', 'select u.email, ') : selection;
   const { rows } = await query<AttendanceRecord>(columns + filter + sort + limit, values);
-  return { attendances: rows };
+  return { attendances: rows.map(attendanceOptions) };
 }
 
 const scanStudents = 'select id, student_id, name, department, course, year_level as "yearLevel" ' +
@@ -123,10 +143,15 @@ export async function scanEventCode(body, user: { id: string; role: string } | n
   const code = readEventCode(body.code);
   if (!code) fail(400, 'This attendance QR code is invalid. Ask event staff for the event QR code.');
   if (id(body.eventId, 'event ID') !== code.eventId) fail(400, 'This QR code belongs to another event.');
+  const course = normalizeCourse(body.course);
+  const yearLevel = studentOption(body.yearLevel, years);
+  if (!course) fail(400, 'Choose a course from the list.');
+  if (!yearLevel) fail(400, 'Choose a year level from the list.');
   const details = {
     studentId: text(body.studentId, 'student ID', 50, { required: true }),
     name: text(body.name, 'name', 100, { required: true }),
-    course: text(body.course, 'course', 100, { required: true }),
+    course,
+    yearLevel,
     section: text(body.section, 'section', 50, { required: true }),
     position: { latitude: body.latitude, longitude: body.longitude },
   };
@@ -137,6 +162,7 @@ type StudentScanDetails = {
   studentId: string;
   name: string;
   course: string;
+  yearLevel: string;
   section: string;
   position: { latitude: unknown; longitude: unknown };
 };
@@ -157,48 +183,55 @@ async function recordAttendance(eventId, studentId, code, expectedAction?: 'chec
     if (guest && event.require_sign_in !== false) fail(401, 'This event requires student sign-in. Reload this page to sign in.');
     const student = guest ? await guestStudentForScan(run, details.studentId) : await studentForScan(run, studentId, true);
     const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+    const rosterCourse = normalizeCourse(student?.course);
+    const rosterYear = studentOption(student?.yearLevel, years);
     if (details && student && (normalize(details.studentId) !== normalize(student.student_id) ||
-        normalize(details.name) !== normalize(student.name) || normalize(details.course) !== normalize(student.course))) {
-      fail(400, guest ? 'This student ID is on the roster. Check the spelling of your full name and your course.'
-        : 'Enter the student ID, name, and course from your signed-in account.');
+        normalize(details.name) !== normalize(student.name) || (rosterCourse && !matchesCourse(rosterCourse, details.course)) ||
+        (rosterYear && details.yearLevel !== rosterYear))) {
+      fail(400, guest ? 'This student ID is on the roster. Use the same name, course, and year level as your roster entry.'
+        : 'Use the student ID, name, course, and year level from your signed-in account.');
     }
     if (!expectedAction && String(code.studentId) !== String(studentId) && (await studentForScan(run, code.studentId)).id !== student.id) {
       fail(400, 'The QR code belongs to another student.');
     }
+    if (!student && (event.target_department?.trim() || event.target_year_level?.trim())) {
+      fail(403, 'This event is restricted by department or year level. A matching roster record is needed to check your eligibility.');
+    }
     if (!eligible(event, student ?? { course: details?.course })) {
-      if (!student && (event.target_department?.trim() || event.target_year_level?.trim())) {
-        fail(403, 'This event is restricted by department or year level. A matching roster record is needed to check your eligibility.');
-      }
       fail(403, 'This event is restricted to another audience.');
     }
     if (details) await verifyEventRadius(run, event.location, details.position);
     const participantId = student?.id ?? null;
     const guestId = details?.studentId ?? null;
+    const recordedCourse = student ? details?.course ?? rosterCourse ?? null : null;
+    const recordedYear = details?.yearLevel ?? rosterYear ?? null;
     const settings = await run("select setting_key, setting_value from attendance_app.system_settings where is_active " +
       "and setting_key in ('auto_status_detection','late_grace_period')");
     const config = Object.fromEntries(settings.rows.map(row => [row.setting_key, row.setting_value]));
     const auto = config.auto_status_detection === 'true';
     const minutes = Number.parseInt(config.late_grace_period, 10);
     const grace = Number.isInteger(minutes) && minutes >= 0 && minutes <= 120 ? minutes : 15;
-    const { rows: [existing] } = await run('select id, check_in_time, check_out_time, guest_student_id, student_name, guest_course ' +
+    const { rows: [existing] } = await run('select id, check_in_time, check_out_time, guest_student_id, student_name, guest_course, recorded_course, recorded_year_level ' +
       'from attendance_app.attendance where event_id=$2 and (user_id=$1 or lower(guest_student_id)=lower($3)) ' +
       'order by (user_id=$1) desc nulls last limit 1 for update', [participantId, eventId, guestId]);
     if (expectedAction === 'check_in' && existing) fail(409, 'You already have an attendance record for this event.');
     if (expectedAction === 'check_out' && !existing?.check_in_time) fail(409, 'Check in before checking out.');
     if (expectedAction === 'check_out' && existing?.guest_student_id && details &&
-        (normalize(details.name) !== normalize(existing.student_name) || normalize(details.course) !== normalize(existing.guest_course))) {
-      fail(400, 'Use the same name and course you entered at check-in.');
+        (normalize(details.name) !== normalize(existing.student_name) || !matchesCourse(existing.recorded_course ?? existing.guest_course, details.course) ||
+        (existing.recorded_year_level && details.yearLevel !== studentOption(existing.recorded_year_level, years)))) {
+      fail(400, 'Use the same name, course, and year level you entered at check-in.');
     }
     if (existing && (!existing.check_in_time || existing.check_out_time)) fail(409, 'Attendance is already closed for this student.');
     const { rows: [record] } = existing ? await run(
       'update attendance_app.attendance set check_out_time=' + now + ', updated_at=' + now + ', section=coalesce($4,section)' +
+      ', recorded_course=coalesce(recorded_course,$5), recorded_year_level=coalesce(recorded_year_level,$6)' +
       ", status=case when $2::boolean and " + now + " < $3::timestamp then 'left_early' else 'present' end where id=$1 returning id",
-      [existing.id, auto, event.end_time, details?.section ?? null],
-    ) : await run('insert into attendance_app.attendance (user_id,event_id,check_in_time,status,section,guest_student_id,student_name,guest_course) ' +
+      [existing.id, auto, event.end_time, details?.section ?? null, recordedCourse, recordedYear],
+    ) : await run('insert into attendance_app.attendance (user_id,event_id,check_in_time,status,section,guest_student_id,student_name,guest_course,recorded_course,recorded_year_level) ' +
       'values ($1,$2,' + now + ",case when $3::boolean and " + now + " > $4::timestamp + $5::int * interval '1 minute' " +
-      "then 'late' else 'present' end,$6,$7,$8,$9) on conflict do nothing returning id",
+      "then 'late' else 'present' end,$6,$7,$8,$9,$10,$11) on conflict do nothing returning id",
       [participantId, eventId, auto, event.start_time, grace, details?.section ?? null,
-        student ? null : guestId, student ? null : details?.name, student ? null : details?.course],
+        student ? null : guestId, student ? null : details?.name, student ? null : details?.course, recordedCourse, recordedYear],
     );
     if (!record) fail(409, 'An attendance record already exists for this student and event.');
     return { action: existing ? 'check_out' : 'check_in', attendance: await attendanceById(run, record.id) };
@@ -211,13 +244,14 @@ export async function markAbsent(body) {
     const event = found(await run('select *, end_time < ' + now +
       ' as ended from attendance_app.events where id=$1 for update', [eventId]), 'Event not found.');
     if (!event.ended) fail(409, 'Event has not ended yet.');
+    const restricted = [event.target_department, event.target_course, event.target_year_level].some(value => value?.trim());
+    const eligibleIds = restricted ? (await run(scanStudents)).rows.filter(student => eligible(event, student)).map(student => student.id) : null;
     const { rowCount: inserted } = await run(
       'insert into attendance_app.attendance (user_id,event_id,status,notes) ' +
       "select id,$1,'absent','Auto-marked absent' from attendance_app.users where role='student' " +
       'and not exists (select 1 from attendance_app.attendance a where a.event_id=$1 and lower(a.guest_student_id)=lower(users.student_id)) ' +
-      "and ($2::text is null or lower(trim(department))=lower($2)) and ($3::text is null or lower(trim(course))=lower($3)) " +
-      'and ($4::text is null or lower(trim(year_level))=lower($4)) on conflict (user_id,event_id) do nothing',
-      [eventId, ...[event.target_department, event.target_course, event.target_year_level].map(value => value?.trim() || null)],
+      'and ($2::bigint[] is null or id=any($2)) on conflict (user_id,event_id) do nothing',
+      [eventId, eligibleIds],
     );
     return { eventId, inserted, message: inserted ? 'Absent records created.' : 'No new absences to mark.' };
   });
@@ -227,10 +261,15 @@ export async function updateAttendance(body, user) {
   const recordId = id(body.id, 'attendance ID');
   const status = choice(body.status, 'attendance status', statuses);
   const notes = text(body.notes, 'notes', 20000, { nullable: true });
+  const course = normalizeCourse(body.course);
+  const yearLevel = studentOption(body.yearLevel, years);
+  if (body.course && !course) fail(400, 'Choose a course from the list.');
+  if (body.yearLevel && !yearLevel) fail(400, 'Choose a year level from the list.');
   return transaction(async run => {
     const current = found(await run('select status from attendance_app.attendance where id=$1 for update',
       [recordId]), 'Attendance record not found.');
-    await run('update attendance_app.attendance set status=$1,notes=$2,updated_at=' + now + ' where id=$3', [status, notes, recordId]);
+    await run('update attendance_app.attendance set status=$1,notes=$2,recorded_course=coalesce($4,recorded_course),' +
+      'recorded_year_level=coalesce($5,recorded_year_level),updated_at=' + now + ' where id=$3', [status, notes, recordId, course ?? null, yearLevel ?? null]);
     await run('insert into attendance_app.attendance_log (attendance_id,old_status,new_status,notes,changed_by) ' +
       'values ($1,$2,$3,$4,$5)', [recordId, current.status, status, notes, user.id]);
     return { attendance: await attendanceById(run, recordId) };
@@ -245,8 +284,16 @@ export async function deleteAttendance(body) {
 
 export async function departmentCounts(params) {
   const eventId = id(params.get('eventId') ?? params.get('event_id'), 'event ID');
-  const { rows } = await query("select coalesce(nullif(trim(u.department),''), 'Unknown') as department, count(*)::int as attended " +
+  const { rows } = await query<{ course: string | null; department: string | null; attended: number }>(
+    `select ${attendanceCourse} as course, u.department, count(*)::int as attended ` +
     "from attendance_app.attendance a left join attendance_app.users u on u.id=a.user_id where a.event_id=$1 and a.status<>'absent' " +
-    'group by 1 order by attended desc, department', [eventId]);
-  return { eventId, data: rows };
+    'group by 1,2', [eventId]);
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const department = departmentForCourse(row.course) ?? normalizeDepartment(row.department) ?? 'Unknown';
+    counts.set(department, (counts.get(department) ?? 0) + row.attended);
+  }
+  const data = [...counts].map(([department, attended]) => ({ department, attended }))
+    .sort((a, b) => b.attended - a.attended || a.department.localeCompare(b.department));
+  return { eventId, data };
 }

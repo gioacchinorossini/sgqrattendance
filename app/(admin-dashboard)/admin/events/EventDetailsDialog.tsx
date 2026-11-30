@@ -1,24 +1,16 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { AdminDialog } from '@/admin-ui/dialog';
-import { AttendanceBreakdown } from '@/admin-ui/breakdown';
+import { attendanceCounts } from '@/admin-ui/breakdown';
 import { dateText, departments, label, years } from '@/lib/client';
 import type { AttendanceRecord } from '@/lib/data/attendance';
 import type { EventRecord } from '@/lib/data/events';
 import { eventAttendees, removeEventAttendance } from './actions';
-
-function breakdown(rows: AttendanceRecord[], field: 'department' | 'yearLevel', known: string[]): [string, number][] {
-  const counts = new Map(known.map(value => [value, 0]));
-  for (const row of rows) {
-    if (!row.status || row.status === 'absent') continue;
-    const key = row[field] || 'Unknown';
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return [...counts];
-}
+import { EventAttendanceChart } from './EventAttendanceChart';
 
 const badges = { present: 'success', late: 'warning', absent: 'danger', left_early: 'info' };
+const departmentColors: Record<string, string> = { BED: '#e74a3b', CASE: '#1cc88a', CABECS: '#f6c23e', COE: '#ff8c00', CHAP: '#ff6ea8' };
 
 export function EventDetailsDialog({ event, onClose }: { event: EventRecord; onClose: () => void }) {
   const [rows, setRows] = useState<AttendanceRecord[] | null>(null);
@@ -26,6 +18,15 @@ export function EventDetailsDialog({ event, onClose }: { event: EventRecord; onC
   const [department, setDepartment] = useState('');
   const [year, setYear] = useState('');
   const [pending, startTransition] = useTransition();
+  const charts = useMemo(() => {
+    if (!rows) return [];
+    const byDepartment = attendanceCounts(rows, 'department', departments);
+    return [
+      { title: 'By Department', counts: byDepartment, colors: byDepartment.map(([name]) => departmentColors[name] ?? '#4e73df') },
+      { title: 'By Course', counts: attendanceCounts(rows, 'course'), colors: '#4e73df' },
+      { title: 'By Year Level', counts: attendanceCounts(rows, 'yearLevel', years.slice(0, 4)), colors: '#36b9cc' },
+    ];
+  }, [rows]);
 
   useEffect(() => {
     let active = true;
@@ -66,15 +67,14 @@ export function EventDetailsDialog({ event, onClose }: { event: EventRecord; onC
       </div>
       <div>
         <span className={`badge ${event.is_active ? 'badge-success' : 'badge-secondary'}`}>{event.is_active ? 'Active' : 'Inactive'}</span>
-        {rows && <p className="small text-muted mt-1 mb-0">{rows.length} attendance records</p>}
+        {rows && <p className="small text-muted mt-1 mb-0">{rows.length} attendance {rows.length === 1 ? 'record' : 'records'}</p>}
       </div>
     </div>
     {error && <p className="alert alert-danger" role="alert">{error}</p>}
     {!rows && !error && <p role="status">Loading attendees…</p>}
     {rows && <>
-      <div className="cabecs-form-grid mb-3">
-        <AttendanceBreakdown title="By Department" counts={breakdown(rows, 'department', departments)} />
-        <AttendanceBreakdown title="By Year Level" counts={breakdown(rows, 'yearLevel', years.slice(0, 4))} />
+      <div className="cabecs-breakdown-grid mb-3">
+        {charts.map(chart => <EventAttendanceChart key={chart.title} {...chart} />)}
       </div>
       <div className="cabecs-filter-row mb-3">
         <label className="cabecs-filter-field">Department
