@@ -1,10 +1,39 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useActionState, useState, useTransition } from 'react';
 import { dateText, label } from '@/lib/client';
-import { saveAttendanceSettings, type AttendanceSettings } from './actions';
+import { saveAttendanceSettings, updateAdminPassword, type AttendanceSettings } from './actions';
 
 const defaults: AttendanceSettings = { enabled: false, minutes: '15', frequency: 'realtime' };
+
+function ChangePassword() {
+  const [error, submit, pending] = useActionState(updateAdminPassword, '');
+
+  return <section className="card cabecs-home-card mt-3">
+    <h2 className="card-header">Change password</h2>
+    <form action={submit} className="card-body cabecs-form-stack">
+      <label className="form-label mb-0">Current password
+        <input className="form-control" name="currentPassword" type="password" autoComplete="current-password"
+          required maxLength={1024} disabled={pending} />
+      </label>
+      <div className="cabecs-form-grid">
+        <label className="form-label">New password
+          <input className="form-control" name="newPassword" type="password" autoComplete="new-password"
+            required minLength={15} maxLength={72} aria-describedby="adminPasswordHint" disabled={pending} />
+        </label>
+        <label className="form-label">Confirm new password
+          <input className="form-control" name="confirmPassword" type="password" autoComplete="new-password"
+            required minLength={15} maxLength={72} disabled={pending} />
+        </label>
+      </div>
+      <p id="adminPasswordHint" className="text-muted small mb-0">Use at least 15 characters. Changing your password signs you out on all devices.</p>
+      {error && <p className="alert alert-danger mb-0" role="alert">{error}</p>}
+      <div><button type="submit" className="btn btn-primary" disabled={pending}>
+        {pending ? 'Changing password…' : 'Change password'}
+      </button></div>
+    </form>
+  </section>;
+}
 
 export function Settings({ initial, todayEvents, systemStatus, lastUpdated }: {
   initial: AttendanceSettings; todayEvents: number; systemStatus: string; lastUpdated: string;
@@ -75,6 +104,7 @@ export function Settings({ initial, todayEvents, systemStatus, lastUpdated }: {
             </div>
           </form>
         </section>
+        <ChangePassword />
       </div>
       <div className="col-lg-4">
         <section className="card cabecs-home-card">

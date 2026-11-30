@@ -16,12 +16,13 @@ export function Brand() {
   </span>;
 }
 
-export function AuthForm({ register = false, eventCode, eventTitle, error, switchingAccount = false }: {
+export function AuthForm({ register = false, eventCode, eventTitle, error, switchingAccount = false, embedded = false }: {
   register?: boolean;
   eventCode?: string;
   eventTitle?: string;
   error?: string;
   switchingAccount?: boolean;
+  embedded?: boolean;
 }) {
   const [course, setCourse] = useState('');
   const form = useRef<HTMLFormElement>(null);
@@ -29,12 +30,15 @@ export function AuthForm({ register = false, eventCode, eventTitle, error, switc
     const courseInput = form.current?.elements.namedItem('course');
     if (courseInput instanceof HTMLSelectElement) setCourse(courseInput.value);
   }, []);
-  return <main className="auth-shell">
+  const Container = embedded ? 'div' : 'main';
+  const Heading = embedded ? 'h2' : 'h1';
+  const containerClass = embedded ? 'auth-embedded auth-shell-event' : eventCode ? 'auth-shell auth-shell-event' : 'auth-shell';
+  return <Container className={containerClass}>
     <section className="auth-content">
       <div className={'auth-form' + (register ? ' auth-form-wide' : '')}>
-        <Brand />
-        <h1>{register ? 'Create your account' : 'Sign in'}</h1>
-        {eventTitle && <p>Sign in as a student to record attendance for <strong>{eventTitle}</strong>.</p>}
+        {!embedded && <Brand />}
+        <Heading>{register ? 'Create your account' : 'Sign in'}</Heading>
+        {eventTitle && <p>Sign in as a student to record attendance{!embedded && <> for <strong>{eventTitle}</strong></>}.</p>}
         {switchingAccount && <p className="muted">Use a private window to keep your staff session open while signing in as a student.</p>}
         <form ref={form} method="post" action="/api/auth/form" className="stack">
           <input type="hidden" name="flow" value={register ? 'register' : 'login'} />
@@ -68,5 +72,5 @@ export function AuthForm({ register = false, eventCode, eventTitle, error, switc
         {!register && !eventCode && <p className="muted auth-switch"><a href="/admin/login">Administrator sign-in</a></p>}
       </div>
     </section>
-  </main>;
+  </Container>;
 }

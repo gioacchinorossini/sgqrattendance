@@ -18,11 +18,12 @@ function sign(payload: string, key: string | Buffer) {
   return createHmac('sha256', key).update(payload).digest('base64url');
 }
 
-export function createSession(userId: string) {
+export function createSession(userId: string, adminPasswordHash?: string) {
   const key = secret();
   if (!key) return null;
   const payload = Buffer.from(JSON.stringify({
     sub: userId, expires: Math.floor(Date.now() / 1000) + lifetime,
+    ...(adminPasswordHash && { adminPasswordVersion: sign('admin-password:' + adminPasswordHash, key) }),
   })).toString('base64url');
   return payload + '.' + sign(payload, key);
 }
@@ -46,7 +47,8 @@ export async function getSession() {
   const session = readSignedPayload((await cookies()).get(sessionCookie)?.value);
   if (!Number.isSafeInteger(session?.expires) || session.expires <= Math.floor(Date.now() / 1000)) return null;
   if (typeof session?.sub !== 'string' || !/^[1-9]\d{0,18}$/.test(session.sub)) return null;
-  return currentUser(session.sub);
+  const key = secret();
+  return currentUser(session.sub, hash => key !== null && session.adminPasswordVersion === sign('admin-password:' + hash, key));
 }
 
 const eventQrPrefix = 'attendance-event:';

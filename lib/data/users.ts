@@ -41,14 +41,18 @@ function profile(row: UserRow | undefined) {
   return { ...user, studentId: student_id, yearLevel: year_level, createdAt: created_at, updatedAt: updated_at ?? created_at };
 }
 
-export async function currentUser(userId: string) {
-  const result = await query<UserRow>('select ' + columns + ' from attendance_app.users where id=$1', [userId]);
-  return profile(result.rows[0]);
+export async function currentUser(userId: string, verifyAdminSession: (passwordHash: string) => boolean) {
+  const { rows: [row] } = await query<UserRow & { password_hash: string }>(
+    'select ' + columns + ', password_hash from attendance_app.users where id=$1', [userId]);
+  if (!row || (row.role === 'admin' && !verifyAdminSession(row.password_hash))) return null;
+  const { password_hash, ...user } = row;
+  return profile(user);
 }
 
 export async function login(body) {
   const loginName = text(body.email, 'username or email', 150, { required: true });
-  const email = loginName === 'admin' ? 'admin@localhost.invalid' : loginName;
+  const isUsername = /^[a-z0-9][a-z0-9._-]*$/i.test(loginName);
+  const email = isUsername ? `${loginName}@localhost.invalid` : loginName;
   const password = body.password;
   if (!emailPattern.test(email) || typeof password !== 'string' || !password || password.length > 1024) {
     fail(400, 'Enter a valid username or email and password.');
@@ -56,9 +60,31 @@ export async function login(body) {
   const { rows: [row] } = await query<UserRow & { password_hash: string }>(
     'select ' + columns + ', password_hash from attendance_app.users where lower(email)=lower($1)', [email]);
   const valid = await bcrypt.compare(password, (row?.password_hash ?? fallbackHash).replace(/^\$2y\$/, '$2b$'));
-  if (!row || !valid) fail(401, 'Invalid credentials.');
+  if (!row || !valid || (isUsername && row.role !== 'admin')) fail(401, 'Invalid credentials.');
   const { password_hash, ...user } = row;
-  return profile(user);
+  return { user: profile(user), adminPasswordHash: row.role === 'admin' ? password_hash : undefined };
+}
+
+export async function changeAdminPassword(userId: string, current: unknown, next: unknown, confirmation: unknown) {
+  if (typeof current !== 'string' || !current || current.length > 1024) {
+    fail(400, 'Enter your current password.');
+  }
+  if (typeof next !== 'string' || bcrypt.truncates(next) || Array.from(next).length < 15 || next.includes('\0')) {
+    fail(400, 'Use at least 15 characters and no more than 72 bytes for the new password.');
+  }
+  if (next !== confirmation) fail(400, 'The new passwords must match.');
+
+  const { rows: [admin] } = await query<{ password_hash: string }>(
+    "select password_hash from attendance_app.users where id=$1 and role='admin'", [userId]);
+  if (!admin) fail(403, 'Administrator privileges required.');
+  const currentHash = admin.password_hash.replace(/^\$2y\$/, '$2b$');
+  if (!await bcrypt.compare(current, currentHash)) fail(400, 'The current password is incorrect.');
+  if (await bcrypt.compare(next, currentHash)) fail(400, 'Choose a password different from your current password.');
+
+  const hash = await bcrypt.hash(next, 12);
+  const { rowCount } = await query(`update attendance_app.users set password_hash=$2, updated_at=${now}
+    where id=$1 and role='admin' and password_hash=$3`, [userId, hash, admin.password_hash]);
+  if (!rowCount) fail(409, 'Your account changed. Sign in again and retry.');
 }
 
 function userFields(body, registering) {

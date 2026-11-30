@@ -1,0 +1,66 @@
+.frame {
+  position: relative;
+  height: clamp(210px, 37svh, 350px);
+  overflow: hidden;
+  border-radius: 23px 23px 0 0;
+  background: #e8eef2;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #e8eef2;
+}
+
+.pin::before {
+  position: absolute;
+  inset: 0 0 2px;
+  margin: auto;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: #b42318;
+  transform: rotate(-45deg);
+  content: '';
+}
+
+.pin::after {
+  position: absolute;
+  inset: 0 0 2px;
+  margin: auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  content: '';
+}
+
+.clock {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: #075ea7;
+  color: #fff;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.clock span { font-size: .75rem; }
+.clock time { font-size: 1.125rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+
+.message {
+  position: absolute;
+  inset: 50% 12px auto;
+  text-align: center;
+  color: #32465b;
+  pointer-events: none;
+}

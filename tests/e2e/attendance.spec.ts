@@ -16,6 +16,18 @@ async function continueThroughTunnel(page: Page, expected: Locator) {
   if (await visit.isVisible()) await visit.click();
 }
 
+async function selectAttendanceYear(page: Page, year: string) {
+  await page.getByRole('button', { name: /^Year level:/ }).click();
+  await page.getByRole('dialog', { name: 'Select year level' }).getByRole('button', { name: year, exact: true }).click();
+}
+
+async function enterAttendanceSection(page: Page, section: string) {
+  await page.getByRole('button', { name: /^Section:/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Enter section' });
+  await dialog.getByLabel('Section', { exact: true }).fill(section);
+  await dialog.getByRole('button', { name: 'Save section' }).click();
+}
+
 test('sign-in forms use POST with JavaScript disabled', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false, extraHTTPHeaders: tunnelHeaders(baseURL) });
   try {
@@ -189,9 +201,9 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await guest.getByLabel('Student ID').fill(guestNumber);
       await guest.getByLabel('Full name').fill('Attendance Test Guest');
       await guest.getByRole('combobox', { name: 'Course' }).selectOption('BSIT');
-      await guest.getByRole('combobox', { name: 'Year level' }).selectOption('2nd Year');
+      await selectAttendanceYear(guest, '2nd Year');
       await expect(guest.getByText('Department: CABECS', { exact: true })).toBeVisible();
-      await guest.getByLabel('Section').fill('2A');
+      await enterAttendanceSection(guest, '2A');
       await guest.getByRole('button', { name: 'Continue' }).click();
     }
     try {
@@ -259,8 +271,8 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await student.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(student.getByLabel('Student ID')).toHaveValue(studentNumber);
       await expect(student.getByRole('combobox', { name: 'Course' })).toHaveValue('BSIT');
-      await expect(student.getByRole('combobox', { name: 'Year level' })).toHaveValue('3rd Year');
-      await student.getByLabel('Section').fill('2A');
+      await expect(student.getByRole('button', { name: 'Year level: 3rd Year' })).toBeVisible();
+      await enterAttendanceSection(student, '2A');
       await student.getByRole('button', { name: 'Continue' }).click();
       await student.getByRole('button', { name: 'Record Attendance' }).click();
       await expect(student.getByRole('heading', { name: 'Attendance Recorded!' })).toBeVisible();
@@ -319,8 +331,8 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await guest.getByLabel('Student ID').fill('Timed-' + randomUUID());
       await guest.getByLabel('Full name').fill('Timing Test Guest');
       await guest.getByRole('combobox', { name: 'Course' }).selectOption('BSIT');
-      await guest.getByRole('combobox', { name: 'Year level' }).selectOption('2nd Year');
-      await guest.getByLabel('Section').fill('2A');
+      await selectAttendanceYear(guest, '2nd Year');
+      await enterAttendanceSection(guest, '2A');
       await guest.getByRole('button', { name: 'Continue' }).click();
       const record = guest.getByRole('button', { name: 'Record Attendance' });
       await expect(record).toBeEnabled();

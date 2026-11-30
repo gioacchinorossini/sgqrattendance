@@ -1,20 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { startTransition, useActionState, useEffect, useState, type FormEvent } from 'react';
-import { Field, Notice } from '@/components/common';
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Dialog, Field, Notice } from '@/components/common';
+import { campusDate, dateText } from '@/lib/client';
+import type { EventVenue } from '@/lib/data/event-venue';
 import { courseOptions, departmentForCourse, years } from '@/lib/student-options';
 import { submitEventAttendance } from './actions';
+import { AttendanceVenueMap } from './AttendanceVenueMap';
 
-const fields = [
-  { name: 'studentId', label: 'Student ID Number', maxLength: 50, placeholder: '00-0000-000' },
-  { name: 'name', label: 'Full Name', maxLength: 100, placeholder: 'Juan Dela Cruz', autoComplete: 'name' },
-  { name: 'course', label: 'Course', options: courseOptions, optionalLabel: 'Select course' },
-  { name: 'yearLevel', label: 'Year level', options: years, optionalLabel: 'Select year level' },
-  { name: 'section', label: 'Section', maxLength: 50, placeholder: 'e.g. 2A' },
-] as const;
+const fields = {
+  studentId: { name: 'studentId', label: 'Student ID Number', maxLength: 50, placeholder: '00-0000-000' },
+  name: { name: 'name', label: 'Full Name', maxLength: 100, placeholder: 'Juan Dela Cruz', autoComplete: 'name' },
+  course: { name: 'course', label: 'Course', options: courseOptions, optionalLabel: 'Select course' },
+  section: { name: 'section', label: 'Section', maxLength: 50, placeholder: 'e.g. 2A' },
+  yearLevel: { name: 'yearLevel', label: 'Year level', options: years },
+} as const;
 
-type FieldName = (typeof fields)[number]['name'];
+type FieldName = keyof typeof fields;
+const detailPickers = ['yearLevel', 'section'] as const;
+type DetailPicker = (typeof detailPickers)[number];
 
 type DefaultValues = Partial<Record<Exclude<FieldName, 'section'>, string>>;
 
@@ -31,19 +36,40 @@ function statusLabel(status: string) {
   return 'Present';
 }
 
+function StudentSummary({ name, studentId, course, section, yearLevel, department, status }: Record<FieldName, string> & {
+  department?: string;
+  status?: string;
+}) {
+  return <div className="digital-id-card">
+    <div className="digital-id-heading">
+      <span className="digital-id-avatar" aria-hidden="true">{initialsOf(name, 'ST')}</span>
+      <strong className="digital-id-name">{name}</strong>
+    </div>
+    <dl className="digital-id-details">
+      <div><dt>Student ID</dt><dd>{studentId}</dd></div>
+      <div><dt>Course and section</dt><dd>{course} · {section}</dd></div>
+      <div><dt>Year level</dt><dd>{yearLevel}</dd></div>
+      {department && <div><dt>Department</dt><dd>{department}</dd></div>}
+      {status && <div><dt>Status</dt><dd><span className="status" data-status={status}>{statusLabel(status)}</span></dd></div>}
+    </dl>
+  </div>;
+}
+
 export function AttendanceForm({
   code,
   eventId,
-  eventTitle,
-  eventLocation,
+  venue,
+  startTime,
+  endTime,
   checkingOut,
   signedIn,
   defaultValues,
 }: {
   code: string;
   eventId: string;
-  eventTitle: string;
-  eventLocation?: string;
+  venue: EventVenue | null;
+  startTime: string;
+  endTime: string;
   checkingOut: boolean;
   signedIn: boolean;
   defaultValues?: DefaultValues;
@@ -52,6 +78,7 @@ export function AttendanceForm({
   const [interactive, setInteractive] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [stepError, setStepError] = useState('');
+  const [picker, setPicker] = useState<DetailPicker | null>(null);
   const [values, setValues] = useState<Record<FieldName, string>>({
     studentId: defaultValues?.studentId ?? '',
     name: defaultValues?.name ?? '',
@@ -62,11 +89,20 @@ export function AttendanceForm({
   const [locating, setLocating] = useState(false);
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationError, setLocationError] = useState('');
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(1);
 
   const activeStep = result?.ok ? 3 : step;
   const department = departmentForCourse(values.course);
 
   useEffect(() => { setInteractive(true); }, []);
+
+  useEffect(() => {
+    if (previousStep.current === activeStep) return;
+    previousStep.current = activeStep;
+    stepHeading.current?.focus({ preventScroll: true });
+    stepHeading.current?.closest('section')?.scrollIntoView({ block: 'start' });
+  }, [activeStep]);
 
   function requestLocation() {
     if (locating) return;
@@ -103,7 +139,7 @@ export function AttendanceForm({
 
   function handleContinue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const missing = fields.find(field => !values[field.name].trim());
+    const missing = Object.values(fields).find(field => !values[field.name].trim());
     if (missing) {
       setStepError(`Please ${'options' in missing ? 'select' : 'enter'} your ${missing.label.toLowerCase()}.`);
       return;
@@ -131,7 +167,14 @@ export function AttendanceForm({
     startTransition(() => submit(form));
   }
 
-  function renderField(field: (typeof fields)[number]) {
+  function saveDetail(name: DetailPicker, value: string) {
+    setValues(current => ({ ...current, [name]: value }));
+    setStepError('');
+    setPicker(null);
+  }
+
+  function renderField(name: FieldName) {
+    const field = fields[name];
     return (
       <Field
         key={field.name}
@@ -149,48 +192,34 @@ export function AttendanceForm({
 
   return (
     <>
-      <div className="step-indicator" aria-label="Attendance progress">
-        <div className={`step-item${activeStep === 1 ? ' active' : activeStep > 1 ? ' done' : ''}`}>
-          <span className="step-num">1</span>
-          <span>Enter Details</span>
-        </div>
-        <div className={`step-item${activeStep === 2 ? ' active' : activeStep > 2 ? ' done' : ''}`}>
-          <span className="step-num">2</span>
-          <span>Verify &amp; Location</span>
-        </div>
-        <div className={`step-item${activeStep === 3 ? ' active' : ''}`}>
-          <span className="step-num">3</span>
-          <span>Complete</span>
-        </div>
-      </div>
+      <ol className="step-indicator" aria-label="Attendance progress">
+        {['Details', 'Location', 'Complete'].map((label, index) => {
+          const number = index + 1;
+          return <li key={label} className={`step-item${activeStep > number ? ' done' : ''}`} aria-current={activeStep === number ? 'step' : undefined}>
+            <span className="step-num" aria-hidden="true">{number}</span>
+            <span>{label}</span>
+          </li>;
+        })}
+      </ol>
 
       {activeStep === 1 && (
         <section className="scan-card">
-          <h2 className="scan-card-title">
-            {checkingOut ? 'Enter Your Details to Check Out' : 'Enter Your Student Details'}
-          </h2>
-
-          <div className="event-banner">
-            <div className="event-banner-eyebrow">Active Event</div>
-            <div className="event-banner-title">{eventTitle}</div>
-            <div className="event-banner-meta">
-              <span className="event-action-pill">{checkingOut ? 'Check-out' : 'Check-in'}</span>
-              {eventLocation && <span className="muted">{eventLocation}</span>}
-              <span className="muted">
-                {signedIn ? '· Signed-in student' : '· Guest / Open submission'}
-              </span>
+          <h2 className="scan-card-title" ref={stepHeading} tabIndex={-1}>Student details</h2>
+          <form method="post" onSubmit={handleContinue} className="stack scan-form">
+            {renderField('studentId')}
+            {renderField('name')}
+            {renderField('course')}
+            <div className="scan-detail-pickers">
+              {detailPickers.map(name => <div className="field" key={name}>
+                <span>{fields[name].label}</span>
+                <button type="button" className="scan-picker-trigger" aria-haspopup="dialog" disabled={!interactive}
+                  aria-label={`${fields[name].label}: ${values[name] || (name === 'section' ? 'Enter section' : 'Select year level')}`}
+                  onClick={() => setPicker(name)}>
+                  <span className={values[name] ? undefined : 'muted'}>{values[name] || (name === 'section' ? 'Enter section' : 'Select year')}</span>
+                </button>
+              </div>)}
             </div>
-          </div>
-
-          <form method="post" onSubmit={handleContinue} className="stack scan-form-narrow">
-            {renderField(fields[0])}
-            {renderField(fields[1])}
-            <div className="field-grid">
-              {renderField(fields[2])}
-              {renderField(fields[3])}
-            </div>
-            {department && <p className="muted scan-department">Department: <strong>{department}</strong></p>}
-            {renderField(fields[4])}
+            {department && <p className="scan-department">Department: <strong>{department}</strong></p>}
             <Notice error>{stepError}</Notice>
             <div className="scan-actions">
               <button className="primary scan-pill-btn" type="submit" disabled={!interactive}>
@@ -198,112 +227,107 @@ export function AttendanceForm({
               </button>
             </div>
           </form>
+          {picker === 'yearLevel' && <Dialog title="Select year level" onClose={() => setPicker(null)}>
+            <div className="scan-picker-dialog scan-year-options">
+              {fields.yearLevel.options.map(year => <button key={year} type="button" className="secondary"
+                aria-pressed={values.yearLevel === year} onClick={() => saveDetail('yearLevel', year)}>{year}</button>)}
+            </div>
+          </Dialog>}
+          {picker === 'section' && <Dialog title="Enter section" onClose={() => setPicker(null)}>
+            <form className="scan-picker-dialog stack" onSubmit={event => {
+              event.preventDefault();
+              const value = String(new FormData(event.currentTarget).get('section') ?? '').trim();
+              if (value) saveDetail('section', value);
+            }}>
+              <Field {...fields.section} defaultValue={values.section} required pattern={String.raw`.*\S.*`} />
+              <button type="submit" className="primary scan-pill-btn">Save section</button>
+            </form>
+          </Dialog>}
         </section>
       )}
 
       {activeStep === 2 && (
-        <section className="scan-card">
-          <h2 className="scan-card-title">Step 2: Verify &amp; Confirm Location</h2>
+        <section className="scan-card scan-map-card">
+          <AttendanceVenueMap venue={venue} position={coords} />
+          <div className="scan-map-panel">
+            <h2 className="scan-card-title" ref={stepHeading} tabIndex={-1}>Confirm your location</h2>
+            <dl className="scan-schedule">
+              <div><dt>Event starts</dt><dd><time dateTime={campusDate(startTime)?.toISOString()}>{dateText(startTime)}</time></dd></div>
+              <div><dt>Event ends</dt><dd><time dateTime={campusDate(endTime)?.toISOString()}>{dateText(endTime)}</time></dd></div>
+            </dl>
 
-          <div className="digital-id-card">
-            <div className="digital-id-avatar" aria-hidden="true">
-              <span>{initialsOf(values.name, 'ST')}</span>
-            </div>
-            <div className="digital-id-eyebrow">Verify Student Identity</div>
-            <div className="digital-id-name">{values.name.trim() || '—'}</div>
-            <div className="digital-id-details">
-              <div>
-                <span>Student ID:</span>
-                <strong>{values.studentId.trim() || '—'}</strong>
-              </div>
-              <div>
-                <span>Course &amp; Section:</span>
-                <strong>
-                  {values.course.trim()} {values.section.trim()}
-                </strong>
-              </div>
-              <div>
-                <span>Year level:</span>
-                <strong>{values.yearLevel}</strong>
-              </div>
-              {department && <div><span>Department:</span><strong>{department}</strong></div>}
-              <div>
-                <span>Event:</span>
-                <strong className="digital-id-event">{eventTitle}</strong>
-              </div>
-              <div>
-                <span>Action:</span>
-                <strong>{checkingOut ? 'Check-out' : 'Check-in'}</strong>
-              </div>
-            </div>
-          </div>
-
-          <div
-            className={`gps-box ${
-              locationError ? 'gps-box-error' : coords ? 'gps-box-ok' : 'gps-box-pending'
-            }`}
-            role="status"
-          >
-            <svg
-              className="gps-icon"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+            <div
+              className={`gps-box ${
+                locationError ? 'gps-box-error' : coords ? 'gps-box-ok' : 'gps-box-pending'
+              }`}
             >
-              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-              <circle cx="12" cy="10" r="3" />
-            </svg>
-            <div className="gps-body">
-              <span>
+              <svg
+                className="gps-icon"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              <div className="gps-body">
+                <strong>Venue location</strong>
+                <span role="status">
+                  {locating
+                    ? 'Finding your current location…'
+                    : coords
+                      ? 'Location found. We’ll check if you’re within the venue when you submit.'
+                      : locationError || 'Share your location to record attendance.'}
+                </span>
+                {!locating && (
+                  <button type="button" className="gps-retry-btn" onClick={requestLocation} disabled={pending}>
+                    {coords ? 'Refresh Location' : 'Retry Location'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {!locating && !pending && result && !result.ok && (
+              <div className="scan-error-wrap">
+                <Notice error>{result.message}</Notice>
+              </div>
+            )}
+
+            <details className="scan-review-details">
+              <summary>Review student details</summary>
+              <StudentSummary {...values} department={department} />
+            </details>
+
+            <div className="scan-actions scan-record-actions">
+              <button
+                type="button"
+                className="primary scan-pill-btn scan-record-button"
+                onClick={handleFinalSubmit}
+                disabled={locating || pending || !coords}
+              >
                 {locating
-                  ? 'Acquiring location for venue verification…'
-                  : coords
-                    ? 'Location acquired. Ready to verify venue radius on submit.'
-                    : locationError || 'Location verification is required to record attendance.'}
-              </span>
-              {!locating && (
-                <button type="button" className="gps-retry-btn" onClick={requestLocation} disabled={pending}>
-                  {coords ? 'Refresh Location' : 'Retry Location'}
-                </button>
-              )}
+                  ? 'Checking location…'
+                  : pending
+                    ? 'Saving…'
+                    : checkingOut
+                      ? 'Record Check-out'
+                      : 'Record Attendance'}
+              </button>
+              <button
+                type="button"
+                className="secondary scan-pill-btn"
+                onClick={() => setStep(1)}
+                disabled={pending}
+              >
+                Edit details
+              </button>
             </div>
-          </div>
-
-          {!locating && !pending && result && !result.ok && (
-            <div className="scan-error-wrap">
-              <Notice error>{result.message}</Notice>
-            </div>
-          )}
-
-          <div className="scan-actions">
-            <button
-              type="button"
-              className="primary scan-pill-btn"
-              onClick={handleFinalSubmit}
-              disabled={locating || pending || !coords}
-            >
-              {locating
-                ? 'Checking location…'
-                : pending
-                  ? 'Saving…'
-                  : checkingOut
-                    ? 'Record Check-out'
-                    : 'Record Attendance'}
-            </button>
-            <button
-              type="button"
-              className="secondary scan-pill-btn"
-              onClick={() => setStep(1)}
-              disabled={pending}
-            >
-              Back to Step 1
-            </button>
           </div>
         </section>
       )}
@@ -315,39 +339,19 @@ export function AttendanceForm({
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
-          <h2 className="scan-success-title">
+          <h2 className="scan-success-title" ref={stepHeading} tabIndex={-1}>
             {result.record?.action === 'check_out' ? 'Check-out Recorded!' : 'Attendance Recorded!'}
           </h2>
 
-          <div className="digital-id-card scan-summary-card">
-            <div className="digital-id-avatar" aria-hidden="true">
-              <span>{initialsOf(result.record?.studentName || values.name, 'ST')}</span>
-            </div>
-            <div className="digital-id-name">{result.record?.studentName || values.name}</div>
-            <div className="digital-id-details">
-              <div>
-                <span>Student ID:</span>
-                <strong>{result.record?.studentId || values.studentId}</strong>
-              </div>
-              <div>
-                <span>Course &amp; Section:</span>
-                <strong>
-                  {result.record?.course || values.course} {result.record?.section || values.section}
-                </strong>
-              </div>
-              <div>
-                <span>Year level:</span>
-                <strong>{result.record?.yearLevel || values.yearLevel}</strong>
-              </div>
-              {department && <div><span>Department:</span><strong>{department}</strong></div>}
-              <div>
-                <span>Status:</span>
-                <span className="status" data-status={result.record?.status || 'present'}>
-                  {statusLabel(result.record?.status || 'present')}
-                </span>
-              </div>
-            </div>
-          </div>
+          <StudentSummary
+            name={result.record?.studentName || values.name}
+            studentId={result.record?.studentId || values.studentId}
+            course={result.record?.course || values.course}
+            section={result.record?.section || values.section}
+            yearLevel={result.record?.yearLevel || values.yearLevel}
+            department={departmentForCourse(result.record?.course || values.course)}
+            status={result.record?.status || 'present'}
+          />
 
           <div className="scan-actions">
             {signedIn ? (

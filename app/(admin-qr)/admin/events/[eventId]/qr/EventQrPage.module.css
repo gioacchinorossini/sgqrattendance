@@ -85,6 +85,10 @@
   font-size: 0.8125rem;
 }
 
+.controls p[role='alert'] {
+  color: #b91c1c;
+}
+
 @media print {
   .header,
   .controls {

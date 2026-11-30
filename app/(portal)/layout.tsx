@@ -6,6 +6,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'SG Attendance',
   description: 'Events, QR check-in and attendance records',
+  icons: { icon: '/sg-logo.png' },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

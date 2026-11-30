@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { EventQrCard, eventQrOptions } from '@/components/EventQrCard';
+import { renderQrPoster } from './qr-poster';
 import styles from './EventQrPage.module.css';
 
 const actionLabels = { check_in: 'Check-in', check_out: 'Check-out' };
@@ -18,8 +19,12 @@ export function EventQrPage({ eventId, title, initialAction, links, attendanceOp
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [copyMessage, setCopyMessage] = useState('');
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
   const canvas = useRef<HTMLCanvasElement>(null);
+  const logo = useRef<HTMLImageElement>(null);
   const link = links[action];
+  const caption = `${title} · ${actionLabels[action]}`;
 
   useEffect(() => {
     let active = true;
@@ -47,22 +52,35 @@ export function EventQrPage({ eventId, title, initialAction, links, attendanceOp
     }
   }
 
-  function downloadQr() {
-    if (!canvas.current) return;
-    const download = document.createElement('a');
-    download.href = canvas.current.toDataURL('image/png');
-    download.download = `event-${eventId}-${action.replace('_', '-')}-qr.png`;
-    download.click();
+  async function downloadPoster() {
+    if (!canvas.current || !logo.current || !url || downloading) return;
+    const qrCanvas = canvas.current;
+    const logoImage = logo.current;
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      await logoImage.decode();
+      const poster = renderQrPoster(qrCanvas, logoImage, caption, url);
+      const download = document.createElement('a');
+      download.href = poster.toDataURL('image/png');
+      download.download = `event-${eventId}-${action.replace('_', '-')}-poster.png`;
+      download.click();
+    } catch {
+      setDownloadError('Unable to download the poster. Try again.');
+    } finally {
+      setDownloading(false);
+    }
   }
 
   return <main className={styles.page}>
     <header className={styles.header}>
       <a className={styles.back} href="/admin/events">← Back to Events</a>
       <label className={styles.action}>Attendance action
-        <select value={action} onChange={event => {
+        <select value={action} disabled={downloading} onChange={event => {
           setUrl('');
           setError('');
           setCopyMessage('');
+          setDownloadError('');
           setAction(event.target.value as AttendanceAction);
         }}>
           <option value="check_in">Check-in</option>
@@ -72,14 +90,17 @@ export function EventQrPage({ eventId, title, initialAction, links, attendanceOp
       <p>Attendance is {attendanceOpen ? 'open' : 'closed'}.</p>
     </header>
 
-    <EventQrCard canvas={canvas} title={title} url={url} error={error} caption={`${title} · ${actionLabels[action]}`} />
+    <EventQrCard canvas={canvas} logo={logo} title={title} url={url} error={error} caption={caption} />
 
     <div className={styles.controls}>
-      <button type="button" className={`${styles.button} ${styles.primary}`} disabled={!url} onClick={downloadQr}>Download PNG</button>
+      <button type="button" className={`${styles.button} ${styles.primary}`} disabled={!url || downloading} onClick={downloadPoster}>
+        {downloading ? 'Preparing PNG…' : 'Download PNG'}
+      </button>
       <button type="button" className={styles.button} disabled={!url} onClick={copyLink}>Copy link</button>
       <button type="button" className={styles.button} disabled={!url} onClick={() => window.print()}>Print poster</button>
       {url && <a className={styles.button} href={url} target="_blank" rel="noreferrer">Open attendance page</a>}
       {copyMessage && <p role="status">{copyMessage}</p>}
+      {downloadError && <p role="alert">{downloadError}</p>}
     </div>
   </main>;
 }

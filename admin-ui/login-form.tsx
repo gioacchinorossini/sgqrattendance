@@ -1,6 +1,6 @@
 import { Brand } from '@/components/auth';
 
-export function AdminLoginForm({ error }: { error?: string }) {
+export function AdminLoginForm({ error, passwordChanged }: { error?: string; passwordChanged?: boolean }) {
   return <main className="login-container">
     <header className="login-header">
       <div className="cabecs-brand"><Brand /></div>
@@ -8,6 +8,7 @@ export function AdminLoginForm({ error }: { error?: string }) {
     </header>
     <div className="login-body">
       {error && <p id="errorAlert" className="alert alert-danger" role="alert">{error}</p>}
+      {passwordChanged && <p className="alert alert-success" role="status">Password changed. Sign in with your new password.</p>}
       <form id="loginForm" method="post" action="/api/auth/form">
         <input type="hidden" name="flow" value="admin" />
         <div className="mb-3">

@@ -4,7 +4,7 @@ import { AdminDocument } from '@/admin-ui/document';
 
 export const metadata: Metadata = {
   title: 'Administrator sign-in · SG Attendance',
-  icons: { icon: '/admin-assets/favicon.png' },
+  icons: { icon: '/sg-logo.png' },
 };
 
 export default function AdminLoginLayout({ children }: { children: ReactNode }) {

@@ -2,15 +2,21 @@ import { query, type DbQuery } from '../db.mts';
 import { fail } from './shared';
 
 type Coordinates = { latitude: number; longitude: number };
-type Venue = Coordinates & { radius_meters: number };
+export type EventVenue = Coordinates & { radius_meters: number };
 
-export async function requireEventVenue(name: string | null, run: DbQuery = query, lock = false) {
-  const { rows: [venue] } = await run<Venue>(
+export async function findEventVenue(name: string | null, run: DbQuery = query, lock = false) {
+  if (!name?.trim()) return null;
+  const { rows: [venue] } = await run<EventVenue>(
     'select latitude, longitude, radius_meters from attendance_app.locations ' +
     'where is_active and lower(name)=lower($1) and latitude is not null and longitude is not null and radius_meters>0' +
     (lock ? ' for share' : ''),
-    [name?.trim() || null],
+    [name.trim()],
   );
+  return venue ?? null;
+}
+
+export async function requireEventVenue(name: string | null, run: DbQuery = query, lock = false) {
+  const venue = await findEventVenue(name, run, lock);
   if (!venue) fail(409, 'The event needs a saved location with a GPS pin and radius. Ask event staff to set it up.');
   return venue;
 }

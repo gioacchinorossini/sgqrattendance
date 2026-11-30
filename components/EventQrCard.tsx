@@ -12,8 +12,9 @@ export const eventQrOptions = {
   errorCorrectionLevel: 'H',
 } satisfies QRCodeRenderersOptions;
 
-export function EventQrCard({ canvas, title, url, error, caption }: {
+export function EventQrCard({ canvas, logo, title, url, error, caption }: {
   canvas: Ref<HTMLCanvasElement>;
+  logo?: Ref<HTMLImageElement>;
   title: string;
   url: string;
   error: string;
@@ -21,7 +22,7 @@ export function EventQrCard({ canvas, title, url, error, caption }: {
 }) {
   return <div className={styles.card}>
     <div className={styles.logo}>
-      <Image src="/sg-logo.png" alt="" width={64} height={64} unoptimized />
+      <Image ref={logo} src="/sg-logo.png" alt="" width={64} height={64} unoptimized />
     </div>
     <span className={styles.badge}>Student Government</span>
     {caption && <h1 className={styles.caption}>{caption}</h1>}

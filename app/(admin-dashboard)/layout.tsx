@@ -6,7 +6,7 @@ import { requireAdmin } from '@/admin-ui/access';
 
 export const metadata: Metadata = {
   title: 'SG Attendance',
-  icons: { icon: '/admin-assets/favicon.png' },
+  icons: { icon: '/sg-logo.png' },
 };
 
 export default async function AdminDashboardLayout({ children }: { children: ReactNode }) {

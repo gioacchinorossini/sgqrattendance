@@ -2,16 +2,18 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { AuthForm, Brand } from '@/components/auth';
+import { AuthForm } from '@/components/auth';
 import { Notice } from '@/components/common';
 import { eligible } from '@/lib/data/shared';
 import { eventAttendanceClosed, eventAttendanceClosedMessage, eventAttendanceNotOpenMessage } from '@/lib/data/events';
+import { findEventVenue } from '@/lib/data/event-venue';
 import { query } from '@/lib/db.mts';
 import { getSession, readEventCode } from '@/lib/session';
 import { authErrorMessage } from '@/lib/auth-flow';
 import { eventAttendancePath } from '@/lib/event-attendance-link';
 import { normalizeCourse, studentOption, years } from '@/lib/student-options';
 import { AttendanceForm } from './AttendanceForm';
+import { EventOpening, type AttendanceEventHeading } from './EventOpening';
 
 export const metadata: Metadata = {
   title: 'Event attendance | SG Attendance',
@@ -20,37 +22,26 @@ export const metadata: Metadata = {
 };
 
 function ScanShell({
-  title,
-  subtitle,
+  event,
+  checkingOut = false,
+  closedMessage,
   children,
 }: {
-  title: string;
-  subtitle?: ReactNode;
-  children: ReactNode;
+  event?: AttendanceEventHeading;
+  checkingOut?: boolean;
+  closedMessage?: string;
+  children?: ReactNode;
 }) {
   return <div className="scan-shell">
-    <header className="scan-topbar">
-      <Brand />
-      <span className="scan-sy-pill">S.Y. 2026-2027</span>
-    </header>
     <main className="scan-container">
-      <div className="scan-header">
-        <h1>
-          <svg className="scan-header-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-            <circle cx="12" cy="13" r="3" />
-          </svg>
-          <span>{title}</span>
-        </h1>
-        {subtitle && <p>{subtitle}</p>}
-      </div>
-      {children}
+      {event ? <EventOpening event={event} checkingOut={checkingOut} closedMessage={closedMessage} /> : <div className="scan-header"><h1>Event attendance</h1></div>}
+      {children && <div className={event ? 'scan-body-reveal' : undefined}>{children}</div>}
     </main>
   </div>;
 }
 
 function Unavailable({ message }: { message: string }) {
-  return <ScanShell title="Fill Attendance" subtitle="Event attendance">
+  return <ScanShell>
     <div className="scan-card stack">
       <Notice error>{message}</Notice>
       <div>
@@ -70,21 +61,31 @@ export default async function EventAttendancePage({ searchParams }: {
   if (password !== undefined) redirect(eventAttendancePath(code));
   if (eventId !== undefined && eventId !== scan.eventId) return <Unavailable message="This QR code belongs to another event." />;
 
-  const { rows: [event] } = await query(
-    `select title, location, target_department, target_course, target_year_level, require_sign_in, attendance_is_open, ${eventAttendanceClosed} as attendance_closed
+  const { rows: [event] } = await query<AttendanceEventHeading & {
+    target_department: string | null;
+    target_course: string | null;
+    target_year_level: string | null;
+    require_sign_in: boolean;
+    attendance_is_open: boolean;
+    attendance_closed: boolean;
+  }>(
+    `select title, location, start_time, end_time, target_department, target_course, target_year_level, require_sign_in, attendance_is_open, ${eventAttendanceClosed} as attendance_closed
      from attendance_app.events where id=$1 and is_active and attendance_mode='event_qr'`,
     [scan.eventId],
   );
   if (!event) return <Unavailable message="This event is unavailable for student QR scanning." />;
-  if (event.attendance_closed) return <Unavailable message={eventAttendanceClosedMessage} />;
-  if (!event.attendance_is_open) return <Unavailable message={eventAttendanceNotOpenMessage} />;
+  const checkingOut = scan.action === 'check_out';
+  if (event.attendance_closed || !event.attendance_is_open) return <ScanShell event={event} checkingOut={checkingOut}
+    closedMessage={event.attendance_closed ? eventAttendanceClosedMessage : eventAttendanceNotOpenMessage} />;
   const account = await getSession();
   const user = account?.role === 'student' ? account : null;
-  if (!user && event.require_sign_in !== false) return <AuthForm eventCode={code} eventTitle={event.title}
-    error={authErrorMessage(authError)} switchingAccount={Boolean(account)} />;
   if (user && !eligible(event, user)) return <Unavailable message="This event is restricted to another audience." />;
 
-  const checkingOut = scan.action === 'check_out';
+  if (!user && event.require_sign_in !== false) return <ScanShell event={event} checkingOut={checkingOut}>
+    <AuthForm embedded eventCode={code} eventTitle={event.title} error={authErrorMessage(authError)} switchingAccount={Boolean(account)} />
+  </ScanShell>;
+
+  const venue = await findEventVenue(event.location);
   const defaultValues = user ? {
     studentId: user.studentId ?? '',
     name: user.name ?? '',
@@ -92,16 +93,14 @@ export default async function EventAttendancePage({ searchParams }: {
     yearLevel: studentOption(user.yearLevel, years),
   } : undefined;
 
-  return <ScanShell
-    title="Fill Attendance"
-    subtitle={<><strong>{checkingOut ? 'Event Check-out' : 'Event Check-in'}</strong> · {event.title}</>}
-  >
+  return <ScanShell event={event} checkingOut={checkingOut}>
     <AttendanceForm
       key={code}
       code={code}
       eventId={scan.eventId}
-      eventTitle={event.title}
-      eventLocation={event.location ?? ''}
+      venue={venue}
+      startTime={event.start_time}
+      endTime={event.end_time}
       checkingOut={checkingOut}
       signedIn={Boolean(user)}
       defaultValues={defaultValues}
