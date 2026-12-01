@@ -222,6 +222,7 @@ async function recordAttendance(eventId, studentId, code, details?: StudentScanD
     const auto = config.auto_status_detection === 'true';
     const minutes = Number.parseInt(config.late_grace_period, 10);
     const grace = Number.isInteger(minutes) && minutes >= 0 && minutes <= 120 ? minutes : 15;
+    const detectLate = mode === 'staff_scan' && (auto || Boolean(event.attendance_opened_at));
     const { rows: [existing] } = await run('select id, check_in_time, check_out_time, guest_student_id, student_name, guest_course, recorded_course, recorded_year_level ' +
       'from attendance_app.attendance where event_id=$2 and (user_id=$1 or lower(guest_student_id)=lower($3)) ' +
       'order by (user_id=$1) desc nulls last limit 1 for update', [participantId, eventId, guestId]);
@@ -242,7 +243,7 @@ async function recordAttendance(eventId, studentId, code, details?: StudentScanD
     ) : await run('insert into attendance_app.attendance (user_id,event_id,check_in_time,status,section,guest_student_id,student_name,guest_course,recorded_course,recorded_year_level) ' +
       'values ($1,$2,' + now + ",case when $3::boolean and " + now + " > $4::timestamp + $5::int * interval '1 minute' " +
       "then 'late' else 'present' end,$6,$7,$8,$9,$10,$11) on conflict do nothing returning id",
-      [participantId, eventId, auto || Boolean(event.attendance_opened_at), event.attendance_opened_at ?? event.start_time, grace, details?.section ?? null,
+      [participantId, eventId, detectLate, event.attendance_opened_at ?? event.start_time, grace, details?.section ?? null,
         student ? null : guestId, student ? null : details?.name, student ? null : details?.course, recordedCourse, recordedYear],
     );
     if (!record) fail(409, 'An attendance record already exists for this student and event.');

@@ -217,9 +217,9 @@ export function Settings() {
   return <section className="card">
     <ResourceState resource={settings} />
     {values && <form onSubmit={save} className="stack">
-      <label className="check"><input type="checkbox" name="auto_status_detection" defaultChecked={values.auto_status_detection?.value} /> Detect late arrivals and early departures automatically</label>
+      <label className="check"><input type="checkbox" name="auto_status_detection" defaultChecked={values.auto_status_detection?.value} /> Detect early departures and late arrivals for staff-scanned events without a recorded opening time</label>
       <div className="field-grid">
-        <Field label="Late grace period (minutes)" name="late_grace_period" type="number" min="0" max="120" defaultValue={values.late_grace_period?.value ?? 15} required />
+        <Field label="Staff scanning late grace period (minutes)" name="late_grace_period" type="number" min="0" max="120" defaultValue={values.late_grace_period?.value ?? 15} required />
         <Field label="Update frequency" name="update_frequency" options={['realtime', 'batch', 'manual']} defaultValue={values.update_frequency?.value ?? 'realtime'} />
         <Field label="System status" name="system_status" options={['active', 'maintenance', 'disabled']} defaultValue={values.system_status?.value ?? 'active'} />
       </div>

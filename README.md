@@ -54,7 +54,7 @@ In **Events**, set **Attendance mode** when creating or editing an event. In **S
 
 Course determines the department in attendance reports. To fill a missing year in an older record, open **Attendance Records**, select **Edit**, and choose the confirmed year level. The event and dashboard graphs use the updated record.
 
-New events start with attendance closed. Use **Open** or **Close** in the event's **Actions** column to control student check-in and check-out. Staff can display the event QR while attendance is closed. Check-ins are marked **Late** once the grace period in **Settings** passes after the first opening. Reopening keeps the original opening time. Submissions stop at the scheduled end.
+New events start with attendance closed. Use **Open** or **Close** in the event's **Actions** column to control student check-in and check-out. Staff can display the event QR while attendance is closed. Student QR check-ins are marked **Present** whenever attendance is open before the scheduled end. Staff-scanned check-ins use the grace period in **Settings**. Reopening keeps the original opening time. Submissions stop at the scheduled end.
 
 For LAN testing with GPS on Windows, run `npm.cmd run dev:https` and open the HTTPS address it prints on port 3443. The script uses OpenSSL to create a certificate for the computer's LAN IP and uses the HTTPS address for generated QR codes. You can specify the address with `npm.cmd run dev:https -- -Address 192.168.254.102`. The script prints the path to `SG-Attendance-LAN-Root.cer`, the public certificate to trust on your test devices. The private keys live outside the project and XAMPP web directory.
 

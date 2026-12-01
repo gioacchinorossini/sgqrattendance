@@ -79,12 +79,12 @@ export function Settings({ initial, todayEvents, systemStatus, lastUpdated, back
                 onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />
               <span className="form-check-label">Enable Auto Status Detection</span>
             </label>
-            <p className="text-muted mb-0">Detect early departures for all events and late arrivals for events without a recorded opening time.</p>
+            <p className="text-muted mb-0">Detect early departures for all events and late arrivals for staff-scanned events without a recorded opening time.</p>
             <div className="cabecs-form-grid">
               <label className="form-label">Late Arrival Grace Period (minutes)
                 <input className="form-control" type="number" min="0" max="120" required value={draft.minutes}
                   disabled={pending} onChange={event => setDraft({ ...draft, minutes: event.target.value })} />
-                <small className="d-block text-muted mt-1">The grace period starts when you first open attendance.</small>
+                <small className="d-block text-muted mt-1">For staff scanning, the grace period starts when you first open attendance.</small>
               </label>
               <label className="form-label">Status Update Frequency
                 <select className="form-select" value={draft.frequency} disabled={pending || !draft.enabled}
@@ -125,7 +125,7 @@ export function Settings({ initial, todayEvents, systemStatus, lastUpdated, back
               const grace = Number(draft.minutes);
               setFeedback({ text: !draft.enabled ? 'Automatic detection is disabled.' :
                 Number.isInteger(grace) && draft.minutes !== '' && grace >= 0 && grace <= 120
-                  ? `A student arriving ${grace + 1} minutes after the start would be marked late.` : 'Enter a grace period between 0 and 120 minutes.' });
+                  ? `A staff-scanned check-in ${grace + 1} minutes after the grace period starts would be marked late.` : 'Enter a grace period between 0 and 120 minutes.' });
             }}>Test Detection</button>
             <button type="button" className="btn btn-outline-danger" disabled={pending || !saved.enabled} onClick={() => {
               if (window.confirm('Disable automatic attendance status detection now?')) save({ ...saved, enabled: false }, true);
