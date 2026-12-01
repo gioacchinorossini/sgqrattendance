@@ -235,10 +235,13 @@ test.describe('attendance backed by Supabase fixtures', () => {
       await recordAttendance.click();
       await expect(guest.getByRole('heading', { name: 'Attendance Recorded!' })).toBeVisible();
       const qrDialog = page.locator('#eventQrModal');
-      await qrDialog.getByLabel('Attendance action').selectOption('check_out');
+      const attendanceAction = qrDialog.getByLabel('Attendance action');
+      await attendanceAction.selectOption('check_out');
+      await expect(attendanceAction).toBeEnabled();
+      await expect(attendanceAction).toHaveValue('check_out');
       const link = qrDialog.getByRole('link', { name: 'Open attendance page' });
-      await expect(link).not.toHaveAttribute('href', url.href);
-      await guest.goto(await link.getAttribute('href'));
+      await expect(link).toHaveAttribute('href', url.href);
+      await guest.goto(url.href);
       await startEventAttendance(guest, 'Sign out');
       await expect(guest.getByRole('heading', { name: 'Student details' })).toBeVisible();
       await fillGuestDetails(guest);
@@ -329,6 +332,7 @@ test.describe('attendance backed by Supabase fixtures', () => {
     const payload = checkIn.code.slice('attendance-event:'.length).split('.')[0];
     expect(JSON.parse(Buffer.from(payload, 'base64url').toString())).toEqual({ eventId: event.id, action: 'check_in' });
     const checkOut = await (await page.request.get(qrPath('check_out'))).json();
+    expect(checkOut.code).toBe(checkIn.code);
     const checkInUrl = new URL(checkIn.url, baseURL);
 
     const context = await browser.newContext({ baseURL, permissions: ['geolocation'], geolocation: center });

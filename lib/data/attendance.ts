@@ -1,5 +1,5 @@
 import { query, transaction, type DbQuery } from '../db.mts';
-import { readEventCode } from '../session';
+import { readEventCode, type EventScanAction } from '../session';
 import { choice, eligible, fail, found, id, now, text } from './shared';
 import { verifyEventRadius } from './event-venue';
 import { eventAttendanceClosed, eventAttendanceClosedMessage, eventAttendanceNotOpenMessage, type EventRecord } from './events';
@@ -143,6 +143,8 @@ export async function scanEventCode(body, user: { id: string; role: string } | n
   const code = readEventCode(body.code);
   if (!code) fail(400, 'This attendance QR code is invalid. Ask event staff for the event QR code.');
   if (id(body.eventId, 'event ID') !== code.eventId) fail(400, 'This QR code belongs to another event.');
+  const requestedAction = body.action == null ? undefined :
+    choice(body.action, 'attendance action', ['check_in', 'check_out']) as EventScanAction;
   const course = normalizeCourse(body.course);
   const yearLevel = studentOption(body.yearLevel, years);
   if (!course) fail(400, 'Choose a course from the list.');
@@ -150,6 +152,7 @@ export async function scanEventCode(body, user: { id: string; role: string } | n
   const section = typeof body.section === 'string' ? body.section.trim() : '';
   if (!/^[a-z]$/i.test(section)) fail(400, 'Enter one letter from A to Z for the section.');
   const details = {
+    requestedAction,
     studentId: text(body.studentId, 'student ID', 50, { required: true }),
     name: text(body.name, 'name', 100, { required: true }),
     course,
@@ -157,10 +160,11 @@ export async function scanEventCode(body, user: { id: string; role: string } | n
     section: section.toUpperCase(),
     position: { latitude: body.latitude, longitude: body.longitude },
   };
-  return recordAttendance(code.eventId, user?.id, code, code.action, details);
+  return recordAttendance(code.eventId, user?.id, code, details);
 }
 
 type StudentScanDetails = {
+  requestedAction?: EventScanAction;
   studentId: string;
   name: string;
   course: string;
@@ -174,14 +178,18 @@ async function guestStudentForScan(run: DbQuery, schoolId: string) {
   return student;
 }
 
-async function recordAttendance(eventId, studentId, code, expectedAction?: 'check_in' | 'check_out', details?: StudentScanDetails) {
+async function recordAttendance(eventId, studentId, code, details?: StudentScanDetails) {
   return transaction(async run => {
     const event = found(await run<EventRecord & { attendance_closed: boolean }>(
       `select *, ${eventAttendanceClosed} as attendance_closed from attendance_app.events where id=$1 and is_active for share`, [eventId]), 'Event not found.');
-    const mode = expectedAction ? 'event_qr' : 'staff_scan';
-    if (event.attendance_mode !== mode) fail(409, expectedAction ? 'This event uses staff scanning.' : 'Students scan the event QR for this event.');
+    const mode = details ? 'event_qr' : 'staff_scan';
+    if (event.attendance_mode !== mode) fail(409, details ? 'This event uses staff scanning.' : 'Students scan the event QR for this event.');
     if (event.attendance_closed) fail(409, eventAttendanceClosedMessage);
     if (!event.attendance_is_open) fail(409, eventAttendanceNotOpenMessage);
+    const expectedAction = details ? event.attendance_qr_action : undefined;
+    if (details?.requestedAction && details.requestedAction !== expectedAction) {
+      fail(409, 'Attendance switched between check-in and check-out. Reload this page to continue.');
+    }
     const guest = details && studentId == null;
     if (guest && event.require_sign_in !== false) fail(401, 'This event requires student sign-in. Reload this page to sign in.');
     const student = guest ? await guestStudentForScan(run, details.studentId) : await studentForScan(run, studentId, true);
@@ -194,7 +202,7 @@ async function recordAttendance(eventId, studentId, code, expectedAction?: 'chec
       fail(400, guest ? 'This student ID is on the roster. Use the same name, course, and year level as your roster entry.'
         : 'Use the student ID, name, course, and year level from your signed-in account.');
     }
-    if (!expectedAction && String(code.studentId) !== String(studentId) && (await studentForScan(run, code.studentId)).id !== student.id) {
+    if (!details && String(code.studentId) !== String(studentId) && (await studentForScan(run, code.studentId)).id !== student.id) {
       fail(400, 'The QR code belongs to another student.');
     }
     if (!student && (event.target_department?.trim() || event.target_year_level?.trim())) {

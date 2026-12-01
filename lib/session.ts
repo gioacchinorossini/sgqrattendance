@@ -55,19 +55,20 @@ const eventQrPrefix = 'attendance-event:';
 
 export type EventScanAction = 'check_in' | 'check_out';
 
-export function createEventCode(eventId: string, action: EventScanAction) {
+export function createEventCode(eventId: string) {
   const key = secret();
   if (!key) return null;
-  const payload = Buffer.from(JSON.stringify({ eventId, action })).toString('base64url');
+  // Keep the original check-in payload so already printed QR codes remain identical.
+  const payload = Buffer.from(JSON.stringify({ eventId, action: 'check_in' })).toString('base64url');
   return eventQrPrefix + payload + '.' + sign(eventQrPrefix + payload, key);
 }
 
-export function readEventCode(code: unknown): { eventId: string; action: EventScanAction } | null {
+export function readEventCode(code: unknown): { eventId: string } | null {
   const payload = typeof code === 'string' && code.startsWith(eventQrPrefix)
     ? readSignedPayload(code.slice(eventQrPrefix.length), eventQrPrefix) : null;
   if (typeof payload?.eventId !== 'string' || !/^[1-9]\d{0,18}$/.test(payload.eventId)) return null;
   if (payload.action !== 'check_in' && payload.action !== 'check_out') return null;
-  return { eventId: payload.eventId, action: payload.action };
+  return { eventId: payload.eventId };
 }
 
 export function cookieOptions(request: NextRequest, maxAge: number | undefined = lifetime) {

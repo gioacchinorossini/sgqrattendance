@@ -1,6 +1,6 @@
 import { query, transaction } from '../db.mts';
 import { choice, date, eligible, fail, found, id, now, text } from './shared';
-import { createEventCode } from '../session';
+import { createEventCode, type EventScanAction } from '../session';
 import { eventAttendancePath } from '../event-attendance-link';
 import { requireEventVenue } from './event-venue';
 import { normalizeCourse, normalizeDepartment } from '../student-options';
@@ -19,6 +19,7 @@ export type EventRecord = {
   target_course: string | null;
   target_year_level: string | null;
   attendance_mode: 'staff_scan' | 'event_qr';
+  attendance_qr_action: EventScanAction;
   require_sign_in: boolean;
   is_active: boolean;
   attendance_is_open: boolean;
@@ -80,12 +81,22 @@ export async function saveEvent(body, user, editing) {
 export async function issueEventCode(params, user) {
   const event = await requireVisibleEvent(id(params.get('eventId'), 'event ID'), user);
   if (event.attendance_mode !== 'event_qr') fail(409, 'Enable student scanning for this event first.');
-  const action = choice(params.get('action'), 'attendance action', ['check_in', 'check_out']) as 'check_in' | 'check_out';
-  return createEventQrLink(event.id, action);
+  return { ...createEventQrLink(event.id), action: event.attendance_qr_action };
 }
 
-export function createEventQrLink(eventId: string, action: 'check_in' | 'check_out') {
-  const code = createEventCode(eventId, action);
+export async function setEventQrAction(eventId: unknown, value: unknown) {
+  const eventKey = id(eventId, 'event ID');
+  const action = choice(value, 'attendance action', ['check_in', 'check_out']) as EventScanAction;
+  const event = found(await query<{ attendance_qr_action: EventScanAction }>(
+    `update attendance_app.events set attendance_qr_action=$2, updated_at=${now}
+      where id=$1 and attendance_mode='event_qr' returning attendance_qr_action`,
+    [eventKey, action],
+  ), 'Event QR not found.');
+  return { action: event.attendance_qr_action };
+}
+
+export function createEventQrLink(eventId: string) {
+  const code = createEventCode(eventId);
   if (!code) fail(503, 'Attendance QR signing is unavailable.');
   const path = eventAttendancePath(code);
   const configuredOrigin = process.env.ATTENDANCE_QR_ORIGIN?.trim();

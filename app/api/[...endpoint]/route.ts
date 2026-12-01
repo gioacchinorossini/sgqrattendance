@@ -3,7 +3,7 @@ import { cookieOptions, getSession, sessionCookie } from '../../../lib/session';
 import { signInSession } from '../../../lib/auth-session';
 import { ApiError } from '../../../lib/data/shared';
 import { listUsers, register, updateUser } from '../../../lib/data/users';
-import { analytics, deleteEvent, issueEventCode, listEvents, saveEvent } from '../../../lib/data/events';
+import { analytics, deleteEvent, issueEventCode, listEvents, saveEvent, setEventQrAction } from '../../../lib/data/events';
 import { dashboardOverview, deleteAttendance, departmentCounts, listAttendance, markAbsent, markAttendance, scanEventCode, updateAttendance } from '../../../lib/data/attendance';
 import { createSurvey, deleteSurvey, listSurveys, submitSurvey, surveyDetails, surveyResponses, surveyStats, updateSurvey } from '../../../lib/data/surveys';
 import { readSettings, referenceList, updateLocation, updateSettings } from '../../../lib/data/settings';
@@ -22,7 +22,8 @@ type Endpoint = [
 
 const endpoints: Partial<Record<string, Endpoint>> = {
   'GET events/list': ['user', ({ user }) => listEvents(user)],
-  'GET events/qr': ['staff', ({ params, user }) => issueEventCode(params, user)],
+  'GET events/qr': ['staff', ({ params, user }) => issueEventCode(params, user), 200],
+  'POST events/qr_action': ['staff', ({ body }) => setEventQrAction(body.eventId, body.action), 200],
   'POST attendance/event_scan': ['user', ({ body, user }) => scanEventCode(body, user)],
   'GET attendance/list_by_user': ['user', ({ params, user }) => listAttendance('by_user', params, user)],
   'GET surveys/list_by_event': ['user', ({ params, user }) => listSurveys(params, user)],

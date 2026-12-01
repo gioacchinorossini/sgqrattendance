@@ -11,7 +11,7 @@ import { eligible } from '@/lib/data/shared';
 import { eventAttendanceClosed, eventAttendanceClosedMessage, eventAttendanceNotOpenMessage } from '@/lib/data/events';
 import { findEventVenue } from '@/lib/data/event-venue';
 import { query } from '@/lib/db.mts';
-import { getSession, readEventCode } from '@/lib/session';
+import { getSession, readEventCode, type EventScanAction } from '@/lib/session';
 import { authErrorMessage } from '@/lib/auth-flow';
 import { eventAttendancePath } from '@/lib/event-attendance-link';
 import { normalizeCourse, studentOption, years } from '@/lib/student-options';
@@ -119,14 +119,15 @@ export default async function EventAttendancePage({ searchParams }: {
     target_year_level: string | null;
     require_sign_in: boolean;
     attendance_is_open: boolean;
+    attendance_qr_action: EventScanAction;
     attendance_closed: boolean;
   }>(
-    `select title, location, start_time, end_time, target_department, target_course, target_year_level, require_sign_in, attendance_is_open, ${eventAttendanceClosed} as attendance_closed
+    `select title, location, start_time, end_time, target_department, target_course, target_year_level, require_sign_in, attendance_is_open, attendance_qr_action, ${eventAttendanceClosed} as attendance_closed
      from attendance_app.events where id=$1 and is_active and attendance_mode='event_qr'`,
     [scan.eventId],
   );
   if (!event) return <Unavailable message="This event is unavailable for student QR scanning." />;
-  const checkingOut = scan.action === 'check_out';
+  const checkingOut = event.attendance_qr_action === 'check_out';
   if (event.attendance_closed || !event.attendance_is_open) return <ScanShell key={code} event={event} checkingOut={checkingOut}
     closedMessage={event.attendance_closed ? eventAttendanceClosedMessage : eventAttendanceNotOpenMessage} />;
   const account = await getSession();

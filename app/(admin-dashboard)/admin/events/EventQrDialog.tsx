@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AdminDialog } from '@/admin-ui/dialog';
 import { EventQrCard, eventQrOptions } from '@/components/EventQrCard';
+import { useEventQrAction } from '@/components/use-event-qr-action';
 import { dateText } from '@/lib/client';
 import type { EventRecord } from '@/lib/data/events';
+import type { EventScanAction } from '@/lib/session';
 import { adminEventStatus } from './event-filters';
 import styles from './EventQrDialog.module.css';
 
@@ -24,7 +26,7 @@ export function EventQrDialog({ event, now, onClose }: EventQrDialogProps) {
 }
 
 function EventQrCodeDialog({ event, now, onClose }: EventQrDialogProps) {
-  const [action, setAction] = useState('check_in');
+  const { action, setAction, saving, actionError, changeAction } = useEventQrAction(event.id, event.attendance_qr_action);
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -40,7 +42,7 @@ function EventQrCodeDialog({ event, now, onClose }: EventQrDialogProps) {
       setCopyMessage('');
       setError('');
       try {
-        const params = new URLSearchParams({ eventId: event.id, action });
+        const params = new URLSearchParams({ eventId: event.id });
         const [{ default: QRCode }, response] = await Promise.all([
           import('qrcode'), fetch(`/api/events/qr?${params}`, { signal: request.signal }),
         ]);
@@ -49,14 +51,17 @@ function EventQrCodeDialog({ event, now, onClose }: EventQrDialogProps) {
         if (!canvas.current || request.signal.aborted) return;
         const href = new URL(result.url, window.location.origin).href;
         await QRCode.toCanvas(canvas.current, href, eventQrOptions);
-        if (!request.signal.aborted) setUrl(href);
+        if (!request.signal.aborted) {
+          setAction(result.action);
+          setUrl(href);
+        }
       } catch (error) {
         if (!request.signal.aborted) setError(error instanceof Error ? error.message : 'Unable to generate the QR code.');
       }
     }
     void loadCode();
     return () => request.abort();
-  }, [action, attempt, event.id]);
+  }, [attempt, event.id, setAction]);
 
   async function copyLink() {
     try {
@@ -69,7 +74,7 @@ function EventQrCodeDialog({ event, now, onClose }: EventQrDialogProps) {
 
   return <AdminDialog id="eventQrModal" title={`Event QR · ${event.title}`} onClose={onClose} wide
     footer={<>
-      <a className="btn btn-outline-secondary" href={`/admin/events/${event.id}/qr?${new URLSearchParams({ action })}`}>
+      <a className="btn btn-outline-secondary" href={`/admin/events/${event.id}/qr`}>
         Open QR page
       </a>
       {copyMessage && <small role="status">{copyMessage}</small>}
@@ -84,16 +89,14 @@ function EventQrCodeDialog({ event, now, onClose }: EventQrDialogProps) {
     <div className={styles.layout}>
       <div>
         <label className={`form-label ${styles.action}`}>Attendance action
-          <select className="form-select" value={action} onChange={event => {
-            setUrl('');
-            setError('');
-            setCopyMessage('');
-            setAction(event.target.value);
-          }}>
+          <select className="form-select" value={action} disabled={!url || saving}
+            onChange={event => changeAction(event.target.value as EventScanAction)}>
             <option value="check_in">Check-in</option>
             <option value="check_out">Check-out</option>
           </select>
         </label>
+        {saving && <p className="small" role="status">Saving attendance action…</p>}
+        {actionError && <p className="small text-danger" role="alert">{actionError}</p>}
         <div className="small text-muted">
           <div>Attendance is {open ? 'open' : 'closed'}.</div>
           <div>Scheduled end {dateText(event.end_time)} Philippine time.</div>

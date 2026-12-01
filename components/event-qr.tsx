@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../lib/client';
+import type { EventScanAction } from '../lib/session';
 import { eventAttendancePath, eventCodeFromScan } from '../lib/event-attendance-link';
 import { Camera } from './attendance';
 import { Dialog, Field, Notice } from './common';
+import { useEventQrAction } from './use-event-qr-action';
 
 export function ScanEventQr({ event, close }) {
   const [scanning, setScanning] = useState(true);
@@ -33,35 +35,32 @@ export function ScanEventQr({ event, close }) {
 const actions = [{ value: 'check_in', text: 'Check-in' }, { value: 'check_out', text: 'Check-out' }];
 
 export function ShowEventQr({ event, close }) {
-  const [action, setAction] = useState('check_in');
-  const [result, setResult] = useState(null);
+  const { action, setAction, saving, actionError, changeAction } = useEventQrAction(event.id, event.attendance_qr_action ?? 'check_in');
+  const [url, setUrl] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let active = true;
-    let timer;
-    async function refresh() {
+    async function loadCode() {
       try {
-        const { url } = await api('events/qr', undefined, { eventId: event.id, action });
+        const result = await api<{ url: string; action: EventScanAction }>('events/qr', undefined, { eventId: event.id });
         if (active) {
-          setResult({ action, url: new URL(url, window.location.origin).href });
-          setCopied(false);
+          setAction(result.action);
+          setUrl(new URL(result.url, window.location.origin).href);
         }
       } catch (error) {
-        if (active) setResult({ action, error: error.message });
-      } finally {
-        if (active) timer = setTimeout(refresh, 45000);
+        if (active) setLoadError(error instanceof Error ? error.message : 'Unable to load the QR code.');
       }
     }
-    refresh();
-    return () => { active = false; clearTimeout(timer); };
-  }, [event.id, action]);
+    void loadCode();
+    return () => { active = false; };
+  }, [event.id, setAction]);
 
-  const current = result?.action === action ? result : null;
   async function copyLink() {
-    if (!current?.url) return;
+    if (!url) return;
     try {
-      await navigator.clipboard.writeText(current.url);
+      await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -71,18 +70,21 @@ export function ShowEventQr({ event, close }) {
 
   return <Dialog title={'Event QR · ' + event.title} onClose={close}>
     <div className="stack">
-      <Field label="Attendance action" value={action} options={actions} onChange={event => { setResult(null); setAction(event.target.value); }} />
+      <Field label="Attendance action" value={action} options={actions} disabled={!url || saving}
+        onChange={event => changeAction(event.target.value as EventScanAction)} />
+      {saving && <p role="status">Saving attendance action…</p>}
+      {actionError && <Notice error>{actionError}</Notice>}
       <div className="qr-card">
-        {current?.url ? <>
-          <QRCodeSVG value={current.url} size={300} marginSize={4} title="Event attendance QR" />
+        {url ? <>
+          <QRCodeSVG value={url} size={300} marginSize={4} title="Event attendance QR" />
           <div className="qr-link-box">
-            <a href={current.url} target="_blank" rel="noopener noreferrer">{current.url}</a>
+            <a href={url} target="_blank" rel="noopener noreferrer">{url}</a>
             <button type="button" className="secondary" onClick={copyLink}>
               {copied ? 'Copied!' : 'Copy link'}
             </button>
           </div>
         </> :
-          <Notice error={Boolean(current?.error)}>{current?.error || 'Getting a QR code…'}</Notice>}
+          <Notice error={Boolean(loadError)}>{loadError || 'Getting a QR code…'}</Notice>}
         <p>Students can scan with their phone camera to open the attendance form.</p>
       </div>
     </div>

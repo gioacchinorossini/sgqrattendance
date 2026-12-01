@@ -29,6 +29,7 @@ export async function submitEventAttendance(_previous: SubmissionResult, form: F
     const { action, attendance } = await scanEventCode({
       code: form.get('code'),
       eventId: form.get('eventId'),
+      action: form.get('action'),
       studentId: form.get('studentId'),
       name: form.get('name'),
       course: form.get('course'),

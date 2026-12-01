@@ -160,6 +160,7 @@ export function AttendanceForm({
     const form = new FormData();
     form.set('code', code);
     form.set('eventId', eventId);
+    form.set('action', checkingOut ? 'check_out' : 'check_in');
     form.set('studentId', values.studentId.trim());
     form.set('name', values.name.trim());
     form.set('course', values.course.trim());

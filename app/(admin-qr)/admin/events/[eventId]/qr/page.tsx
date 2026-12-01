@@ -8,23 +8,19 @@ import styles from './EventQrPage.module.css';
 
 export const metadata: Metadata = { title: 'Event QR · SG Attendance' };
 
-export default async function Page({ params, searchParams }: {
+export default async function Page({ params }: {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ action?: string | string[] }>;
 }) {
   const admin = await requireAdmin();
-  const [{ eventId }, { action }] = await Promise.all([params, searchParams]);
+  const { eventId } = await params;
 
   try {
     const event = await requireVisibleEvent(id(eventId, 'event ID'), admin);
     if (event.attendance_mode === 'event_qr') {
       return <EventQrPage title={event.title} eventId={event.id}
-        initialAction={action === 'check_out' ? 'check_out' : 'check_in'}
+        initialAction={event.attendance_qr_action}
         attendanceOpen={event.is_active && event.attendance_is_open && !event.attendance_closed}
-        links={{
-          check_in: createEventQrLink(event.id, 'check_in').url,
-          check_out: createEventQrLink(event.id, 'check_out').url,
-        }} />;
+        link={createEventQrLink(event.id).url} />;
     }
 
     return <main className={styles.page}>
