@@ -5,15 +5,15 @@ import { startTransition, useActionState, useEffect, useRef, useState, type Form
 import { Dialog, Field, Notice } from '@/components/common';
 import { campusDate, dateText } from '@/lib/client';
 import type { EventVenue } from '@/lib/data/event-venue';
-import { courseOptions, departmentForCourse, years } from '@/lib/student-options';
+import { empires, years } from '@/lib/student-options';
 import { submitEventAttendance } from './actions';
-import { AttendanceCoursePicker, DepartmentLogo } from './AttendanceCoursePicker';
+import { AttendanceCoursePicker } from './AttendanceCoursePicker';
 import { AttendanceVenueMap, type AttendancePosition } from './AttendanceVenueMap';
 
 const fields = {
   studentId: { name: 'studentId', label: 'Student ID Number', maxLength: 50, placeholder: '00-0000-000' },
   name: { name: 'name', label: 'Full Name', maxLength: 100, placeholder: 'Juan Dela Cruz', autoComplete: 'name' },
-  course: { name: 'course', label: 'Course', options: courseOptions },
+  course: { name: 'course', label: 'Empires', options: empires },
   section: { name: 'section', label: 'Section', maxLength: 1, placeholder: 'e.g. A' },
   yearLevel: { name: 'yearLevel', label: 'Year level', options: years },
 } as const;
@@ -21,7 +21,7 @@ const fields = {
 type FieldName = keyof typeof fields;
 const detailPickers = ['yearLevel', 'section'] as const;
 type DetailPicker = 'course' | (typeof detailPickers)[number];
-const pickerPrompts = { course: 'Select course', yearLevel: 'Select year level', section: 'Enter section' };
+const pickerPrompts = { course: 'Select empire', yearLevel: 'Select year level', section: 'Enter section' };
 
 type DefaultValues = Partial<Record<Exclude<FieldName, 'section'>, string>>;
 
@@ -38,8 +38,7 @@ function statusLabel(status: string) {
   return 'Present';
 }
 
-function StudentSummary({ name, studentId, course, section, yearLevel, department, status }: Record<FieldName, string> & {
-  department?: string;
+function StudentSummary({ name, studentId, course, section, yearLevel, status }: Record<FieldName, string> & {
   status?: string;
 }) {
   return <div className="digital-id-card">
@@ -49,11 +48,8 @@ function StudentSummary({ name, studentId, course, section, yearLevel, departmen
     </div>
     <dl className="digital-id-details">
       <div><dt>Student ID</dt><dd>{studentId}</dd></div>
-      <div><dt>Course and section</dt><dd>{course} · {section}</dd></div>
+      <div><dt>Empire and section</dt><dd>{course} · {section}</dd></div>
       <div><dt>Year level</dt><dd>{yearLevel}</dd></div>
-      {department && <div><dt>Department</dt><dd><span className="scan-department-value">
-        <DepartmentLogo department={department} />{department}
-      </span></dd></div>}
       {status && <div><dt>Status</dt><dd><span className="status" data-status={status}>{statusLabel(status)}</span></dd></div>}
     </dl>
   </div>;
@@ -98,7 +94,6 @@ export function AttendanceForm({
   const previousStep = useRef(1);
 
   const activeStep = result?.ok ? 3 : step;
-  const department = departmentForCourse(values.course);
 
   useEffect(() => { setInteractive(true); }, []);
 
@@ -197,8 +192,7 @@ export function AttendanceForm({
   function renderPicker(name: DetailPicker) {
     const field = fields[name];
     const value = values[name];
-    const selectedCourse = name === 'course' && courseOptions.find(course => course.value === value);
-    const text = selectedCourse ? selectedCourse.text : value || pickerPrompts[name];
+    const text = value || pickerPrompts[name];
     return <div className="field" key={name}>
       <span>{field.label}</span>
       <button type="button" className="scan-picker-trigger" aria-haspopup="dialog" disabled={!interactive}
@@ -230,9 +224,6 @@ export function AttendanceForm({
             <div className="scan-detail-pickers">
               {detailPickers.map(renderPicker)}
             </div>
-            {department && <p className="scan-department">Department: <strong className="scan-department-value">
-              <DepartmentLogo department={department} />{department}
-            </strong></p>}
             <Notice error>{stepError}</Notice>
             <div className="scan-actions">
               <button className="primary scan-pill-btn" type="submit" disabled={!interactive}>
@@ -319,7 +310,7 @@ export function AttendanceForm({
 
             <details className="scan-review-details">
               <summary>Review student details</summary>
-              <StudentSummary {...values} department={department} />
+              <StudentSummary {...values} />
             </details>
 
             <div className="scan-actions scan-record-actions">
@@ -371,7 +362,6 @@ export function AttendanceForm({
             course={result.record?.course || values.course}
             section={result.record?.section || values.section}
             yearLevel={result.record?.yearLevel || values.yearLevel}
-            department={departmentForCourse(result.record?.course || values.course)}
             status={result.record?.status || 'present'}
           />
 

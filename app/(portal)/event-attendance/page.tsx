@@ -14,12 +14,12 @@ import { query } from '@/lib/db.mts';
 import { getSession, readEventCode, type EventScanAction } from '@/lib/session';
 import { authErrorMessage } from '@/lib/auth-flow';
 import { eventAttendancePath } from '@/lib/event-attendance-link';
-import { normalizeCourse, studentOption, years } from '@/lib/student-options';
+import { empires, studentOption, years } from '@/lib/student-options';
 import { AttendanceForm } from './AttendanceForm';
 import { EventLogo, EventOpening, type AttendanceEventHeading } from './EventOpening';
 
 export const metadata: Metadata = {
-  title: 'Event attendance | SG Attendance',
+  title: 'Event attendance | CSA-B Nursing Student Organization',
   robots: { index: false, follow: false },
   referrer: 'strict-origin',
 };
@@ -48,7 +48,7 @@ async function ScanShell({
     {intro && <div className="scan-intro" aria-hidden="true">
       <div className="scan-intro-heading">
         <EventLogo intro />
-        <p className="scan-intro-title">CSAB-Student Government</p>
+        <p className="scan-intro-title">CSA-B Nursing Student Organization</p>
       </div>
       <div className="scan-footer scan-intro-footer"><FooterContents /></div>
     </div>}
@@ -68,24 +68,9 @@ function FooterContents() {
     <div className="scan-footer-branding">
       <div className="scan-footer-branches">
         <div className="scan-footer-branch">
-          <Image src="/sg-logo.png" alt="" width={40} height={40} unoptimized />
-          <div><p>CSA-B Student Government</p><small>Executive Branch and Overall</small></div>
+          <Image src="/nsologo.jpg" alt="" width={40} height={40} unoptimized />
+          <div><p>CSA-B Nursing Student Organization</p></div>
         </div>
-        <div className="scan-footer-branch">
-          <Image src="/legislative.jpg" alt="" width={40} height={40} />
-          <div><p>CSA-B Student Senate</p><small>Legislative Branch</small></div>
-        </div>
-      </div>
-      <div className="scan-footer-contact">
-        <span className="scan-footer-contact-item">
-          <Image src="/attendance-footer/envelope.svg" alt="" width={16} height={16} unoptimized />
-          <span>sgcsab.edu.ph</span>
-        </span>
-        <span className="scan-footer-contact-item">
-          <Image src="/attendance-footer/instagram.svg" alt="Instagram" width={16} height={16} unoptimized />
-          <Image src="/attendance-footer/tiktok.svg" alt="TikTok" width={16} height={16} unoptimized />
-          <span>@csab_sg</span>
-        </span>
       </div>
     </div>
     <small>made by Xian James Longno</small>
@@ -151,7 +136,7 @@ export default async function EventAttendancePage({ searchParams }: {
   const defaultValues = user ? {
     studentId: user.studentId ?? '',
     name: user.name ?? '',
-    course: normalizeCourse(user.course),
+    course: studentOption(user.course, empires),
     yearLevel: studentOption(user.yearLevel, years),
   } : undefined;
 

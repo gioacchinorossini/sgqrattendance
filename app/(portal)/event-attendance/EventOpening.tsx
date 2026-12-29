@@ -13,7 +13,7 @@ const timeFormat = new Intl.DateTimeFormat('en', { timeStyle: 'short', timeZone:
 
 export function EventLogo({ intro = false }: { intro?: boolean }) {
   return <div className={intro ? styles.introLogo : styles.logo}>
-    <Image src="/sg-logo.png" alt={intro ? '' : 'SG Logo'} width={68} height={68} loading="eager" fetchPriority="high" unoptimized />
+    <Image src="/nsologo.jpg" alt={intro ? '' : 'CSA-B Nursing Student Organization'} width={92} height={92} loading="eager" fetchPriority="high" unoptimized />
   </div>;
 }
 
@@ -39,7 +39,7 @@ export function EventOpening({ event, checkingOut, closedMessage, compact = fals
 
   if (compact) return <header className="scan-step-header">
     <div className="scan-step-header-content">
-      <Image src="/sg-logo.png" alt="" width={38} height={38} unoptimized />
+      <Image src="/nsologo.jpg" alt="" width={38} height={38} unoptimized />
       <div>
         <h1>{event.title}</h1>
         <p>{actionLabel}{event.location && ` · ${event.location}`}</p>

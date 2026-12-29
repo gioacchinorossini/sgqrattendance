@@ -3,7 +3,7 @@ import { readEventCode, type EventScanAction } from '../session';
 import { choice, eligible, fail, found, id, now, text } from './shared';
 import { verifyEventRadius } from './event-venue';
 import { eventAttendanceClosed, eventAttendanceClosedMessage, eventAttendanceNotOpenMessage, type EventRecord } from './events';
-import { departmentForCourse, matchesCourse, normalizeCourse, normalizeDepartment, studentOption, years } from '../student-options';
+import { departmentForCourse, empires, matchesCourse, normalizeCourse, normalizeDepartment, studentOption, years } from '../student-options';
 
 const attendanceCourse = "coalesce(nullif(trim(a.recorded_course),''),nullif(trim(a.guest_course),''),nullif(trim(u.course),''))";
 const selection = 'select a.id, a.event_id as "eventId", a.user_id as "studentId", coalesce(u.name,a.student_name) as "studentName", ' +
@@ -145,9 +145,9 @@ export async function scanEventCode(body, user: { id: string; role: string } | n
   if (id(body.eventId, 'event ID') !== code.eventId) fail(400, 'This QR code belongs to another event.');
   const requestedAction = body.action == null ? undefined :
     choice(body.action, 'attendance action', ['check_in', 'check_out']) as EventScanAction;
-  const course = normalizeCourse(body.course);
+  const course = studentOption(body.course, empires) ?? normalizeCourse(body.course);
   const yearLevel = studentOption(body.yearLevel, years);
-  if (!course) fail(400, 'Choose a course from the list.');
+  if (!course) fail(400, 'Choose an empire from the list.');
   if (!yearLevel) fail(400, 'Choose a year level from the list.');
   const section = typeof body.section === 'string' ? body.section.trim() : '';
   if (!/^[a-z]$/i.test(section)) fail(400, 'Enter one letter from A to Z for the section.');
@@ -196,8 +196,9 @@ async function recordAttendance(eventId, studentId, code, details?: StudentScanD
     const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
     const rosterCourse = normalizeCourse(student?.course);
     const rosterYear = studentOption(student?.yearLevel, years);
+    const isEmpire = empires.some(empire => empire === details?.course);
     if (details && student && (normalize(details.studentId) !== normalize(student.student_id) ||
-        normalize(details.name) !== normalize(student.name) || (rosterCourse && !matchesCourse(rosterCourse, details.course)) ||
+        normalize(details.name) !== normalize(student.name) || (!isEmpire && rosterCourse && !matchesCourse(rosterCourse, details.course)) ||
         (rosterYear && details.yearLevel !== rosterYear))) {
       fail(400, guest ? 'This student ID is on the roster. Use the same name, course, and year level as your roster entry.'
         : 'Use the student ID, name, course, and year level from your signed-in account.');
@@ -232,7 +233,7 @@ async function recordAttendance(eventId, studentId, code, details?: StudentScanD
     if (expectedAction === 'check_out' && existing?.guest_student_id && details &&
         (normalize(details.name) !== normalize(existing.student_name) || !matchesCourse(existing.recorded_course ?? existing.guest_course, details.course) ||
         (checkInYear && details.yearLevel !== checkInYear))) {
-      fail(400, 'Use the same name, course, and year level you entered at check-in.');
+      fail(400, 'Use the same name, empire, and year level you entered at check-in.');
     }
     if (existing && (!existing.check_in_time || existing.check_out_time)) fail(409, 'Attendance is already closed for this student.');
     const { rows: [record] } = existing ? await run(
