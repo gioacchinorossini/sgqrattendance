@@ -68,7 +68,7 @@ function FooterContents() {
     <div className="scan-footer-branding">
       <div className="scan-footer-branches">
         <div className="scan-footer-branch">
-          <Image src="/nsologo.jpg" alt="" width={40} height={40} unoptimized />
+          <Image src="/nsologo.png" alt="" width={40} height={40} unoptimized />
           <div><p>CSA-B Nursing Student Organization</p></div>
         </div>
       </div>
