@@ -12,7 +12,7 @@ import { AttendanceVenueMap, type AttendancePosition } from './AttendanceVenueMa
 
 const fields = {
   studentId: { name: 'studentId', label: 'Student ID Number', maxLength: 50, placeholder: '00-0000-000' },
-  name: { name: 'name', label: 'Full Name', maxLength: 100, placeholder: 'Juan Dela Cruz', autoComplete: 'name' },
+  name: { name: 'name', label: 'Full Name', maxLength: 100, placeholder: 'Enter Full Name', autoComplete: 'name' },
   course: { name: 'course', label: 'Empires', options: empires },
   section: { name: 'section', label: 'Section', maxLength: 1, placeholder: 'e.g. A' },
   yearLevel: { name: 'yearLevel', label: 'Year level', options: years },
@@ -266,9 +266,8 @@ export function AttendanceForm({
             </dl>
 
             <div
-              className={`gps-box ${
-                locationError ? 'gps-box-error' : coords ? 'gps-box-ok' : 'gps-box-pending'
-              }`}
+              className={`gps-box ${locationError ? 'gps-box-error' : coords ? 'gps-box-ok' : 'gps-box-pending'
+                }`}
             >
               <svg
                 className="gps-icon"
